@@ -16,8 +16,11 @@ import { RequerimientosPage } from '../pages/private/RequerimientosPage'
 import { UsuariosPage } from '../pages/private/UsuariosPage'
 import { ConsultaPage } from '../pages/public/ConsultaPage'
 import { EncuestaPage } from '../pages/public/EncuestaPage'
+import { EstablecimientoDetallePage } from '../pages/public/EstablecimientoDetallePage'
+import { EstablecimientosPage as EstablecimientosPublicPage } from '../pages/public/EstablecimientosPage'
 import { NuevaSolicitudPage } from '../pages/public/NuevaSolicitudPage'
 import { PortalPage } from '../pages/public/PortalPage'
+import { QuienesSomosPage } from '../pages/public/QuienesSomosPage'
 import { ADMIN_ONLY, GESTION_ROLES, PANEL_ROLES } from '../lib/roles'
 
 export const router = createBrowserRouter([
@@ -32,6 +35,12 @@ export const router = createBrowserRouter([
           { path: 'solicitud', element: <NuevaSolicitudPage /> },
           { path: 'consulta', element: <ConsultaPage /> },
           { path: 'encuesta', element: <EncuestaPage /> },
+          { path: 'quienes-somos', element: <QuienesSomosPage /> },
+          { path: 'establecimientos', element: <EstablecimientosPublicPage /> },
+          {
+            path: 'establecimientos/:slug',
+            element: <EstablecimientoDetallePage />,
+          },
           { path: 'login', element: <LoginPage /> },
           { path: 'recuperar', element: <ForgotPasswordPage /> },
           { path: 'restablecer', element: <ResetPasswordPage /> },
