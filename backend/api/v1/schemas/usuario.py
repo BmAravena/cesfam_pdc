@@ -30,7 +30,7 @@ def _normalizar_email_entrada(value: str) -> str:
 EmailEntrada = Annotated[str, AfterValidator(_normalizar_email_entrada)]
 
 
-def _validar_fortaleza_password(value: str) -> str:
+def validar_fortaleza_password(value: str) -> str:
     """Exige al menos una mayúscula y un carácter no alfanumérico.
 
     Se usa `re` de Python en vez de `Field(pattern=...)` porque el motor de
@@ -78,7 +78,7 @@ class UsuarioCreate(UsuarioBase):
     @field_validator("password")
     @classmethod
     def validar_password(cls, value: str) -> str:
-        return _validar_fortaleza_password(value)
+        return validar_fortaleza_password(value)
 
 
 class UsuarioUpdate(ORMModel):
@@ -96,7 +96,7 @@ class UsuarioUpdate(ORMModel):
     @field_validator("password")
     @classmethod
     def validar_password(cls, value: str | None) -> str | None:
-        return None if value is None else _validar_fortaleza_password(value)
+        return None if value is None else validar_fortaleza_password(value)
 
 
 class UsuarioResponse(UsuarioBase):

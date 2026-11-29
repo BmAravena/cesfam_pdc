@@ -1,5 +1,6 @@
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from pathlib import Path
+from typing import Literal
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
 
@@ -24,6 +25,19 @@ class Settings(BaseSettings):
     # Si es True, un fallo transitorio de DNS permite crear/editar el usuario.
     # Por defecto es False (fail-closed): no se aceptan dominios dudosos.
     EMAIL_VERIFICACION_FAIL_OPEN: bool = False
+
+    # envío de correos y recuperación de contraseña
+    # "console" imprime el correo en el log (desarrollo/demo); "smtp" lo envía.
+    EMAIL_BACKEND: Literal["console", "smtp"] = "console"
+    FRONTEND_URL: str = "http://localhost:5173"
+    EMAIL_FROM: str = "CESFAM PDC <no-reply@localhost>"
+    SMTP_HOST: str = "smtp.gmail.com"
+    SMTP_PORT: int = 587
+    SMTP_USER: str = ""
+    SMTP_PASSWORD: str = ""
+    SMTP_STARTTLS: bool = True
+    PASSWORD_RESET_EXPIRE_MINUTES: int = 30
+    PASSWORD_RESET_COOLDOWN_SECONDS: int = 60
     
     model_config = SettingsConfigDict(
         env_file=BASE_DIR / ".env",  # Usa el operador / para unir rutas limpiamente

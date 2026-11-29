@@ -1,7 +1,9 @@
 import { createBrowserRouter } from 'react-router-dom'
 
 import { RequireAuth } from '../components/RequireAuth'
+import { ForgotPasswordPage } from '../features/auth/ForgotPasswordPage'
 import { LoginPage } from '../features/auth/LoginPage'
+import { ResetPasswordPage } from '../features/auth/ResetPasswordPage'
 import { PrivateLayout } from '../layouts/PrivateLayout'
 import { PublicLayout } from '../layouts/PublicLayout'
 import { RootLayout } from '../layouts/RootLayout'
@@ -31,6 +33,8 @@ export const router = createBrowserRouter([
           { path: 'consulta', element: <ConsultaPage /> },
           { path: 'encuesta', element: <EncuestaPage /> },
           { path: 'login', element: <LoginPage /> },
+          { path: 'recuperar', element: <ForgotPasswordPage /> },
+          { path: 'restablecer', element: <ResetPasswordPage /> },
         ],
       },
 

@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import TYPE_CHECKING
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, Index, String, text
+from sqlalchemy import Boolean, DateTime, ForeignKey, Index, Integer, String, text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from backend.db.session import Base
@@ -45,6 +45,13 @@ class Usuario(Base):
     fecha_baja: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True),
         nullable=True,
+    )
+    # Se incrementa al cambiar la contraseña. Los JWT incluyen este valor y
+    # dejan de ser válidos si no coincide con el de la base de datos.
+    token_version: Mapped[int] = mapped_column(
+        Integer,
+        default=0,
+        server_default=text("0"),
     )
 
     # `rol` se mantiene en selectin: es necesario para la autorización RBAC

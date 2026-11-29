@@ -39,7 +39,9 @@ CREATE TABLE usuario (
     id_establecimiento INT REFERENCES establecimiento(id_establecimiento) ON DELETE RESTRICT,
     -- Borrado lógico: el usuario se conserva para mantener la trazabilidad
     activo BOOLEAN NOT NULL DEFAULT TRUE,
-    fecha_baja TIMESTAMPTZ
+    fecha_baja TIMESTAMPTZ,
+    -- Se incrementa al cambiar la contraseña para invalidar JWT anteriores.
+    token_version INT NOT NULL DEFAULT 0
 );
 
 -- 4. Tabla: requerimiento_oirs (Solicitudes ciudadanas con plazo legal de 15 días hábiles)
@@ -78,6 +80,18 @@ CREATE TABLE encuesta_satisfaccion (
         CHECK (jsonb_typeof(datos_documento) = 'object')
 );
 
+-- 7. Tabla: password_reset_token (Enlaces de recuperación de contraseña)
+-- Se guarda el hash SHA-256 del token, nunca el token en claro.
+CREATE TABLE password_reset_token (
+    id_token BIGSERIAL PRIMARY KEY,
+    id_usuario INT NOT NULL REFERENCES usuario(id_usuario) ON DELETE CASCADE,
+    token_hash VARCHAR(64) NOT NULL UNIQUE,
+    expires_at TIMESTAMPTZ NOT NULL,
+    used_at TIMESTAMPTZ,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    ip_origen INET
+);
+
 -- =========================================================================
 -- Índices
 -- Postgres no indexa las FK automáticamente.
@@ -92,6 +106,7 @@ CREATE INDEX idx_encuesta_establecimiento_fecha ON encuesta_satisfaccion(id_esta
 CREATE INDEX idx_auditoria_usuario ON auditoria_log(id_usuario);
 CREATE INDEX idx_auditoria_establecimiento ON auditoria_log(id_establecimiento);
 CREATE INDEX idx_auditoria_timestamp ON auditoria_log(timestamp);
+CREATE INDEX idx_password_reset_usuario ON password_reset_token(id_usuario);
 
 -- Índice GIN sobre el campo JSONB para optimizar consultas de métricas y analítica
 CREATE INDEX idx_gin_encuesta_datos ON encuesta_satisfaccion USING GIN (datos_documento);

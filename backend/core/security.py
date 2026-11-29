@@ -92,6 +92,12 @@ async def get_current_user(
     usuario = await UsuarioRepository(db).get_with_rol(usuario_id)
     if usuario is None or not usuario.activo:
         raise CREDENTIALS_EXCEPTION
+
+    # Un cambio de contraseña incrementa token_version e invalida los JWT
+    # emitidos antes de ese cambio.
+    if payload.get("token_version", 0) != usuario.token_version:
+        raise CREDENTIALS_EXCEPTION
+
     return usuario
 
 

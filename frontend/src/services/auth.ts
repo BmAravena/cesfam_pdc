@@ -23,3 +23,22 @@ export async function login(
 
   return data
 }
+
+/** POST /auth/forgot-password — respuesta genérica, no revela si existe. */
+export async function solicitarRecuperacion(
+  email: string,
+): Promise<{ detail: string }> {
+  const { data } = await api.post<{ detail: string }>(
+    '/auth/forgot-password',
+    { email: email.trim() },
+  )
+  return data
+}
+
+/** POST /auth/reset-password — consume el token y define la nueva clave. */
+export async function restablecerPassword(
+  token: string,
+  password: string,
+): Promise<void> {
+  await api.post('/auth/reset-password', { token, password })
+}

@@ -54,6 +54,18 @@ Variables principales:
 | `EMAIL_DNS_TIMEOUT` | Segundos de espera por consulta DNS (por defecto `3.0`) |
 | `EMAIL_DNS_CACHE_TTL` | Segundos que se cachea el resultado por dominio (por defecto `3600`) |
 | `EMAIL_VERIFICACION_FAIL_OPEN` | `true` permite crear usuarios si DNS falla transitoriamente; por defecto `false` (fail-closed) |
+| `EMAIL_BACKEND` | `console` imprime el enlace de recuperación en el log; `smtp` lo envía por correo |
+| `FRONTEND_URL` | URL pública del frontend para armar el enlace de recuperación |
+| `EMAIL_FROM` | Remitente visible de los correos |
+| `SMTP_HOST` / `SMTP_PORT` | Servidor SMTP (Gmail: `smtp.gmail.com` / `587`) |
+| `SMTP_USER` / `SMTP_PASSWORD` | Cuenta y contraseña de aplicación del remitente |
+| `SMTP_STARTTLS` | `true` para el puerto 587 |
+| `PASSWORD_RESET_EXPIRE_MINUTES` | Vigencia del enlace de recuperación (por defecto `30`) |
+| `PASSWORD_RESET_COOLDOWN_SECONDS` | Espera mínima entre solicitudes del mismo usuario (por defecto `60`) |
+
+La recuperación de contraseña envía solo un enlace con un token de un solo
+uso; nunca la contraseña. Con `EMAIL_BACKEND=console` el enlace aparece en el
+log del backend, útil para desarrollo o si falla la red durante una demo.
 
 La verificación de dominios de correo de cuentas internas requiere que el
 contenedor pueda resolver DNS (MX/A). Si hay una caída de DNS en el entorno,

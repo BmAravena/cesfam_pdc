@@ -56,6 +56,7 @@ dimensión que discrimina los datos entre sedes.
 | `id_establecimiento` | `INT` | FK → `establecimiento`, NOT NULL | Centro base del usuario |
 | `activo` | `BOOLEAN` | NOT NULL, DEFAULT `TRUE` | Borrado lógico: `FALSE` impide autenticarse |
 | `fecha_baja` | `TIMESTAMPTZ` | — | Fecha en que se dio de baja al usuario |
+| `token_version` | `INT` | NOT NULL, DEFAULT `0` | Se incrementa al cambiar la contraseña; invalida JWT anteriores |
 
 **Propósito:** registra el personal administrativo y de salud autenticado, con
 su rol y centro base.
@@ -150,6 +151,25 @@ analítica.
 
 ---
 
+## 7. `password_reset_token`
+
+| Campo | Tipo | Restricción | Descripción |
+|---|---|---|---|
+| `id_token` | `BIGSERIAL` | PK | Identificador del token |
+| `id_usuario` | `INT` | FK → `usuario`, `ON DELETE CASCADE` | Usuario que pidió el cambio |
+| `token_hash` | `VARCHAR(64)` | UNIQUE, NOT NULL | SHA-256 del token enviado por correo |
+| `expires_at` | `TIMESTAMPTZ` | NOT NULL | Momento en que vence el enlace |
+| `used_at` | `TIMESTAMPTZ` | — | Se marca al usarlo o al invalidarlo |
+| `created_at` | `TIMESTAMPTZ` | NOT NULL, DEFAULT `CURRENT_TIMESTAMP` | Fecha de emisión |
+| `ip_origen` | `INET` | — | IP desde la que se solicitó |
+
+**Propósito:** soportar la recuperación de contraseña con enlaces de un solo
+uso. Nunca se almacena el token en claro: solo su hash SHA-256. Un pedido nuevo
+invalida los enlaces anteriores del mismo usuario. El token vence según
+`PASSWORD_RESET_EXPIRE_MINUTES` (30 minutos por defecto).
+
+---
+
 ## Zona horaria y vistas de lectura
 
 Las columnas de fecha y hora (`fecha_respuesta`, `timestamp`, etc.) son
@@ -174,11 +194,11 @@ Las tablas base siguen siendo la fuente de verdad y permanecen en UTC.
 
 ## Reglas de integridad transversales
 
-1. **Claves primarias** en las 6 entidades.
+1. **Claves primarias** en las 7 entidades.
 2. **Claves foráneas** con `ON DELETE RESTRICT` por defecto; auditoría usa
    `SET NULL` para preservar el historial.
-3. **UNIQUE** en `rol.nombre_rol`, `usuario.rut`, `usuario.email` y
-   `requerimiento_oirs.codigo_seguimiento`.
+3. **UNIQUE** en `rol.nombre_rol`, `usuario.rut`, `usuario.email`,
+   `requerimiento_oirs.codigo_seguimiento` y `password_reset_token.token_hash`.
 4. **CHECK** en `requerimiento_oirs.estado` y en el tipo de `datos_documento`.
 5. **Índices** en todas las FK y en `(estado, fecha_ingreso)` para reportes
    consolidados por centro.
