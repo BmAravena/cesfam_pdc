@@ -53,6 +53,7 @@ export function NuevaSolicitudPage() {
   const [creado, setCreado] = useState<RequerimientoResponse | null>(null)
   const [copiado, setCopiado] = useState(false)
   const successRef = useRef<HTMLHeadingElement>(null)
+  const errorRef = useRef<HTMLParagraphElement>(null)
 
   useEffect(() => {
     let activo = true
@@ -86,6 +87,15 @@ export function NuevaSolicitudPage() {
   useEffect(() => {
     if (creado) successRef.current?.focus()
   }, [creado])
+
+  useEffect(() => {
+    if (!error) return
+    if (errorCampo === 'contacto') {
+      document.getElementById('contacto')?.focus()
+      return
+    }
+    errorRef.current?.focus()
+  }, [error, errorCampo])
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -177,10 +187,16 @@ export function NuevaSolicitudPage() {
           <h1
             ref={successRef}
             tabIndex={-1}
+            aria-describedby="exito-resumen"
             className="mt-5 text-2xl font-semibold tracking-tight text-slate-900 focus:outline-none"
           >
-            Requerimiento ingresado
+            Requerimiento ingresado correctamente
           </h1>
+          <p id="exito-resumen" className="sr-only">
+            Tu código de seguimiento es {creado.codigo_seguimiento}. La fecha
+            límite de respuesta es el {formatearFecha(creado.fecha_limite)}.
+            Guarda este código para consultar el estado de tu caso.
+          </p>
           <p className="mt-2 text-sm text-slate-600">
             Guarda este código: lo necesitarás para consultar el estado de tu
             caso.
@@ -257,6 +273,9 @@ export function NuevaSolicitudPage() {
         )}
 
         <form onSubmit={handleSubmit} className="mt-6 space-y-5">
+          <p className="sr-only" role="status">
+            {enviando ? 'Enviando requerimiento. Espera un momento.' : ''}
+          </p>
           <div>
             <label
               htmlFor="tipo"
@@ -415,6 +434,8 @@ export function NuevaSolicitudPage() {
           {error && (
             <p
               id="form-error"
+              ref={errorRef}
+              tabIndex={-1}
               role="alert"
               className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800"
             >

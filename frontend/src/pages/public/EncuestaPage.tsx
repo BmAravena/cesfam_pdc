@@ -74,6 +74,7 @@ export function EncuestaPage() {
   const [error, setError] = useState<string | null>(null)
   const [enviada, setEnviada] = useState(false)
   const successRef = useRef<HTMLHeadingElement>(null)
+  const errorRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     let activo = true
@@ -107,6 +108,10 @@ export function EncuestaPage() {
   useEffect(() => {
     if (enviada) successRef.current?.focus()
   }, [enviada])
+
+  useEffect(() => {
+    if (error) errorRef.current?.focus()
+  }, [error])
 
   function responder(clave: DimensionEncuesta, valor: number) {
     setRespuestas((actual) => ({ ...actual, [clave]: valor }))
@@ -181,13 +186,18 @@ export function EncuestaPage() {
           <h1
             ref={successRef}
             tabIndex={-1}
+            aria-describedby="encuesta-exito-resumen"
             className="mt-5 text-2xl font-semibold tracking-tight text-slate-900 focus:outline-none"
           >
-            Gracias por tu opinión
+            Encuesta enviada correctamente
           </h1>
+          <p id="encuesta-exito-resumen" className="sr-only">
+            Gracias por tu opinión. Tu respuesta quedó registrada de forma
+            anónima y nos ayuda a mejorar la atención de nuestro CESFAM.
+          </p>
           <p className="mt-2 text-sm leading-relaxed text-slate-600">
-            Tu respuesta fue registrada de forma anónima. Nos ayuda a mejorar la
-            atención de nuestro CESFAM.
+            Gracias por tu opinión. Tu respuesta fue registrada de forma anónima.
+            Nos ayuda a mejorar la atención de nuestro CESFAM.
           </p>
           <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:justify-center">
             <Link
@@ -242,6 +252,9 @@ export function EncuestaPage() {
         )}
 
         <form onSubmit={handleSubmit} className="mt-6 space-y-6">
+          <p className="sr-only" role="status">
+            {enviando ? 'Enviando encuesta. Espera un momento.' : ''}
+          </p>
           <div>
             <label
               htmlFor="establecimiento"
@@ -363,6 +376,8 @@ export function EncuestaPage() {
           {error && (
             <div
               id="encuesta-error"
+              ref={errorRef}
+              tabIndex={-1}
               role="alert"
               className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
             >
