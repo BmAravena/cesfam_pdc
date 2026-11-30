@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom'
 
 import { EstablecimientoCard } from '../../components/EstablecimientoCard'
-import { ESTABLECIMIENTOS_PUBLICOS } from '../../data/establecimientos'
+import { ESTABLECIMIENTOS_RED } from '../../data/establecimientos'
 
 export function EstablecimientosPage() {
   return (
@@ -25,7 +25,7 @@ export function EstablecimientosPage() {
             Nuestros establecimientos
           </h1>
           <p className="mt-4 max-w-2xl text-base leading-relaxed text-brand-100 sm:text-lg">
-            Red de centros de salud familiar que forman parte de la OIRS del
+            Red de centros y servicios que forman parte de la OIRS del
             Departamento de Salud Municipal de Padre Las Casas.
           </p>
         </div>
@@ -33,7 +33,7 @@ export function EstablecimientosPage() {
 
       <section className="mx-auto w-full max-w-6xl px-4 py-14 sm:py-20">
         <div className="grid gap-5 sm:grid-cols-2">
-          {ESTABLECIMIENTOS_PUBLICOS.map((establecimiento) => (
+          {ESTABLECIMIENTOS_RED.map((establecimiento) => (
             <EstablecimientoCard
               key={establecimiento.slug}
               establecimiento={establecimiento}

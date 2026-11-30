@@ -1,7 +1,8 @@
 import { Link } from 'react-router-dom'
 
 import { EstablecimientoCard } from '../../components/EstablecimientoCard'
-import { ESTABLECIMIENTOS_PUBLICOS } from '../../data/establecimientos'
+import { ImagenConFallback } from '../../components/ImagenConFallback'
+import { ESTABLECIMIENTOS_RED } from '../../data/establecimientos'
 
 const pilares = [
   {
@@ -29,18 +30,35 @@ export function QuienesSomosPage() {
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(34,157,128,0.35),transparent_55%)]"
         />
-        <div className="relative mx-auto w-full max-w-6xl px-4 py-16 sm:py-20">
-          <span className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 py-1 text-xs font-medium text-brand-100">
-            Departamento de Salud Municipal
-          </span>
-          <h1 className="mt-5 max-w-3xl text-4xl font-semibold tracking-tight text-white sm:text-5xl">
-            Quiénes somos
-          </h1>
-          <p className="mt-4 max-w-2xl text-base leading-relaxed text-brand-100 sm:text-lg">
-            La Oficina de Informaciones, Reclamos y Sugerencias (OIRS) es el
-            canal oficial para que la comunidad se comunique con los
-            establecimientos de salud de Padre Las Casas.
-          </p>
+        <div className="relative mx-auto grid w-full max-w-6xl gap-10 px-4 py-16 sm:py-20 lg:grid-cols-[1.15fr_0.85fr] lg:items-center">
+          <div>
+            <span className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 py-1 text-xs font-medium text-brand-100">
+              Departamento de Salud Municipal
+            </span>
+            <h1 className="mt-5 max-w-3xl text-4xl font-semibold tracking-tight text-white sm:text-5xl">
+              Quiénes somos
+            </h1>
+            <p className="mt-4 max-w-2xl text-base leading-relaxed text-brand-100 sm:text-lg">
+              La Oficina de Informaciones, Reclamos y Sugerencias (OIRS) es el
+              canal oficial para que la comunidad se comunique con los
+              establecimientos de salud de Padre Las Casas.
+            </p>
+          </div>
+
+          <div className="rounded-2xl border border-white/15 bg-white p-5 shadow-2xl shadow-brand-950/30 sm:p-6">
+            <div className="aspect-[16/9] w-full overflow-hidden rounded-xl bg-white">
+              <ImagenConFallback
+                src="/images/logo cesfam.jpg"
+                alt="Logo del Departamento de Salud Municipal de Padre Las Casas"
+                nombre="Departamento de Salud Municipal"
+                fit="contain"
+                loading="eager"
+              />
+            </div>
+            <p className="mt-3 text-center text-xs font-medium text-slate-500">
+              Red de salud municipal de Padre Las Casas
+            </p>
+          </div>
         </div>
       </section>
 
@@ -172,8 +190,8 @@ export function QuienesSomosPage() {
               Nuestros establecimientos
             </h2>
             <p className="mt-2 text-sm leading-relaxed text-slate-600">
-              Conoce los centros de salud familiar que forman parte de la red
-              OIRS de Padre Las Casas.
+              Conoce los centros y servicios que forman parte de la red OIRS
+              de Padre Las Casas.
             </p>
           </div>
           <Link
@@ -185,7 +203,7 @@ export function QuienesSomosPage() {
         </div>
 
         <div className="mt-8 grid gap-5 sm:grid-cols-2">
-          {ESTABLECIMIENTOS_PUBLICOS.map((establecimiento) => (
+          {ESTABLECIMIENTOS_RED.map((establecimiento) => (
             <EstablecimientoCard
               key={establecimiento.slug}
               establecimiento={establecimiento}

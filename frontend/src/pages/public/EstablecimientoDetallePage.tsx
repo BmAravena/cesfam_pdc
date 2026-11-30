@@ -1,5 +1,6 @@
 import { Link, useParams } from 'react-router-dom'
 
+import { ImagenConFallback } from '../../components/ImagenConFallback'
 import { buscarEstablecimientoPorSlug } from '../../data/establecimientos'
 
 export function EstablecimientoDetallePage() {
@@ -60,30 +61,46 @@ export function EstablecimientoDetallePage() {
             <span className="text-brand-100">{establecimiento.nombre}</span>
           </nav>
 
-          <span className="mt-5 inline-flex items-center rounded-full border border-white/20 bg-white/10 px-3 py-1 text-xs font-medium text-brand-100">
-            {establecimiento.tipo}
-          </span>
-          <h1 className="mt-3 max-w-3xl text-3xl font-semibold tracking-tight text-white sm:text-5xl">
-            {establecimiento.nombre}
-          </h1>
-          <p className="mt-4 flex max-w-2xl items-start gap-2 text-sm leading-relaxed text-brand-100 sm:text-base">
-            <svg
-              aria-hidden="true"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.8"
-              className="mt-0.5 size-4 shrink-0 text-brand-300 sm:size-5"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                d="M12 21s7-5.4 7-11a7 7 0 1 0-14 0c0 5.6 7 11 7 11Z"
-              />
-              <circle cx="12" cy="10" r="2.5" />
-            </svg>
-            {establecimiento.direccion}
-          </p>
+          <div className="mt-5 grid gap-8 lg:grid-cols-[1.15fr_0.85fr] lg:items-center">
+            <div>
+              <span className="inline-flex items-center rounded-full border border-white/20 bg-white/10 px-3 py-1 text-xs font-medium text-brand-100">
+                {establecimiento.tipo}
+              </span>
+              <h1 className="mt-3 max-w-3xl text-3xl font-semibold tracking-tight text-white sm:text-5xl">
+                {establecimiento.nombre}
+              </h1>
+              <p className="mt-4 flex max-w-2xl items-start gap-2 text-sm leading-relaxed text-brand-100 sm:text-base">
+                <svg
+                  aria-hidden="true"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  className="mt-0.5 size-4 shrink-0 text-brand-300 sm:size-5"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    d="M12 21s7-5.4 7-11a7 7 0 1 0-14 0c0 5.6 7 11 7 11Z"
+                  />
+                  <circle cx="12" cy="10" r="2.5" />
+                </svg>
+                {establecimiento.direccion}
+              </p>
+            </div>
+
+            <div className="overflow-hidden rounded-2xl border border-white/15 bg-white/10 p-2 shadow-2xl shadow-brand-950/30">
+              <div className="aspect-[4/3] w-full overflow-hidden rounded-xl bg-brand-900">
+                <ImagenConFallback
+                  key={establecimiento.slug}
+                  src={establecimiento.imagen}
+                  alt={`Fachada del ${establecimiento.nombre}`}
+                  nombre={establecimiento.nombre}
+                  loading="eager"
+                />
+              </div>
+            </div>
+          </div>
         </div>
       </section>
 

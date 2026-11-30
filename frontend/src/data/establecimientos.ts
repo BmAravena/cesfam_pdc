@@ -14,6 +14,8 @@ export interface EstablecimientoPublico {
   comuna: string
   resumen: string
   descripcion: string
+  /** Ruta pública de la fotografía de la sede. Si falta, se usa el fallback. */
+  imagen?: string
 }
 
 export const ESTABLECIMIENTOS_PUBLICOS: EstablecimientoPublico[] = [
@@ -24,6 +26,7 @@ export const ESTABLECIMIENTOS_PUBLICOS: EstablecimientoPublico[] = [
     direccion:
       'Almte. Barroso 365, 4851202 Padre las Casas, Padre las Casas, Araucanía',
     comuna: 'Padre Las Casas',
+    imagen: '/images/sede_padre_las_casas.png',
     resumen:
       'Centro de salud familiar urbano de la comuna, parte de la red OIRS del Departamento de Salud Municipal.',
     descripcion:
@@ -36,6 +39,7 @@ export const ESTABLECIMIENTOS_PUBLICOS: EstablecimientoPublico[] = [
     direccion:
       'Manil 130, 4850713 Padre las Casas, Padre las Casas, Araucanía',
     comuna: 'Padre Las Casas',
+    imagen: '/images/sede_las_colinas.png',
     resumen:
       'Centro de salud familiar del sector Las Colinas, con atención para vecinos y vecinas de la comuna.',
     descripcion:
@@ -48,6 +52,7 @@ export const ESTABLECIMIENTOS_PUBLICOS: EstablecimientoPublico[] = [
     direccion:
       'Av. La Quebrada 1419, 4851622 Padre las Casas, Padre las Casas, Araucanía',
     comuna: 'Padre Las Casas',
+    imagen: '/images/sede_pulmahue.png',
     resumen:
       'Centro de salud familiar del sector Pulmahue, comprometido con una atención cercana y transparente.',
     descripcion:
@@ -60,6 +65,7 @@ export const ESTABLECIMIENTOS_PUBLICOS: EstablecimientoPublico[] = [
     direccion:
       'Av. Pulmahue 1300-1398, Padre las Casas, Padre las Casas, Araucanía',
     comuna: 'Padre Las Casas',
+    imagen: '/images/sede_conunhuenu.jpg',
     resumen:
       'Centro de salud familiar de la red comunal, ubicado en el sector oriente de Padre Las Casas.',
     descripcion:
@@ -67,10 +73,46 @@ export const ESTABLECIMIENTOS_PUBLICOS: EstablecimientoPublico[] = [
   },
 ]
 
+/**
+ * Servicios de la red que aún no cuentan con fotografía propia. Se mantienen
+ * fuera de `ESTABLECIMIENTOS_PUBLICOS` para no alterar las opciones del
+ * navbar, y se muestran con el fallback visual en las páginas de la red.
+ */
+const OTROS_ESTABLECIMIENTOS_PUBLICOS: EstablecimientoPublico[] = [
+  {
+    slug: 'sar-padre-las-casas',
+    nombre: 'SAR Padre Las Casas',
+    tipo: 'Servicio de Alta Resolutividad',
+    direccion: 'Padre Las Casas, Araucanía',
+    comuna: 'Padre Las Casas',
+    resumen:
+      'Servicio de la red comunal que complementa la atención de urgencia y resolución ambulatoria.',
+    descripcion:
+      'El SAR Padre Las Casas forma parte de la red de salud municipal y complementa la atención de los centros de salud familiar de la comuna. Sus personas usuarias también pueden canalizar consultas, reclamos y sugerencias a través de la OIRS.',
+  },
+  {
+    slug: 'ccr-padre-las-casas',
+    nombre: 'Centro Comunitario de Rehabilitación (CCR)',
+    tipo: 'Centro Comunitario de Rehabilitación',
+    direccion: 'Padre Las Casas, Araucanía',
+    comuna: 'Padre Las Casas',
+    resumen:
+      'Centro de la red comunal orientado a acompañar procesos de rehabilitación en la comunidad.',
+    descripcion:
+      'El Centro Comunitario de Rehabilitación (CCR) de Padre Las Casas integra la red de salud municipal. La OIRS recibe las consultas, reclamos, sugerencias y felicitaciones relacionadas con la atención entregada en este centro.',
+  },
+]
+
+/** Red completa para las vistas públicas de establecimientos. */
+export const ESTABLECIMIENTOS_RED: EstablecimientoPublico[] = [
+  ...ESTABLECIMIENTOS_PUBLICOS,
+  ...OTROS_ESTABLECIMIENTOS_PUBLICOS,
+]
+
 /** Busca un establecimiento público por su identificador de URL. */
 export function buscarEstablecimientoPorSlug(
   slug: string | undefined,
 ): EstablecimientoPublico | undefined {
   if (!slug) return undefined
-  return ESTABLECIMIENTOS_PUBLICOS.find((item) => item.slug === slug)
+  return ESTABLECIMIENTOS_RED.find((item) => item.slug === slug)
 }
