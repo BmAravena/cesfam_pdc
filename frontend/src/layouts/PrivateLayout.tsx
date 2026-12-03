@@ -35,7 +35,7 @@ const navLinkClass = ({ isActive }: { isActive: boolean }) =>
 
 /** Layout del panel interno de funcionarios. */
 export function PrivateLayout() {
-  const { user, logout } = useAuth()
+  const { user, nombreUsuario, logout } = useAuth()
 
   const visibleItems = navItems.filter(
     (item) => !item.roles || hasRole(user, item.roles),
@@ -57,7 +57,7 @@ export function PrivateLayout() {
           <div className="flex items-center gap-3">
             <div className="hidden text-right sm:block">
               <p className="text-sm font-medium text-slate-900">
-                Usuario #{user?.id_usuario ?? '—'}
+                {nombreUsuario}
               </p>
               <p className="text-xs text-slate-500">{user?.rol ?? 'Sin rol'}</p>
             </div>

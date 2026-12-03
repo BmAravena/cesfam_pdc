@@ -17,7 +17,7 @@ function formatearPorcentaje(valor: number): string {
 }
 
 export function DashboardPage() {
-  const { user } = useAuth()
+  const { user, nombreUsuario, nombreEstablecimiento } = useAuth()
   const aniosDisponibles = useAniosRequerimientos()
 
   const [resumen, setResumen] = useState<RequerimientoResumen | null>(null)
@@ -104,19 +104,13 @@ export function DashboardPage() {
         </p>
         <div className="mt-2 flex flex-wrap gap-x-8 gap-y-1 text-sm text-slate-700">
           <span>
-            Usuario: <strong>#{user?.id_usuario ?? '—'}</strong>
+            Usuario: <strong>{nombreUsuario}</strong>
           </span>
           <span>
             Rol: <strong>{user?.rol ?? '—'}</strong>
           </span>
           <span>
-            Establecimiento:{' '}
-            <strong>
-              {user?.id_establecimiento === null ||
-              user?.id_establecimiento === undefined
-                ? 'Todas las sedes'
-                : `#${user.id_establecimiento}`}
-            </strong>
+            Establecimiento: <strong>{nombreEstablecimiento}</strong>
           </span>
         </div>
       </div>

@@ -32,6 +32,12 @@ export interface ActualizarUsuarioPayload {
   activo?: boolean
 }
 
+/** GET /usuarios/me — perfil del usuario autenticado (cualquier rol). */
+export async function obtenerPerfil(): Promise<Usuario> {
+  const { data } = await api.get<Usuario>('/usuarios/me')
+  return data
+}
+
 /** GET /usuarios — solo Administrador. */
 export async function listarUsuarios(
   incluirInactivos = false,
