@@ -5,6 +5,7 @@ venv/
 # Archivos de caché de Python
 __pycache__/
 *.pyc
+.pytest_cache/
 
 # Variables de entorno locales
 .env
