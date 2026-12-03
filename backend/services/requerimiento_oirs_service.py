@@ -10,6 +10,7 @@ from backend.api.v1.schemas.requerimiento_oirs import (
 )
 from backend.db.models.auditoria_log import AuditoriaLog
 from backend.core.tiempo import hoy_chile
+from backend.db.models.establecimiento import Establecimiento
 from backend.db.models.requerimiento_oirs import (
     ESTADOS_REQUERIMIENTO,
     RequerimientoOirs,
@@ -280,13 +281,17 @@ class RequerimientoOirsService:
             )
         return filas
 
-
     async def create(
         self,
         data: RequerimientoOirsCreate,
         ip_origen: str = "127.0.0.1",
         id_usuario: int | None = None,
     ) -> RequerimientoOirs:
+        if await self.db.get(Establecimiento, data.id_establecimiento) is None:
+            raise NotFoundError(
+                f"Establecimiento {data.id_establecimiento} no encontrado"
+            )
+
         codigo = data.codigo_seguimiento or await self._generar_codigo()
         if await self.repo.get_by_codigo(codigo):
             raise ConflictError(f"El código '{codigo}' ya existe")
