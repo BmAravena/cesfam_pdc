@@ -46,6 +46,7 @@ Variables principales:
 | `DATABASE_URL_POSTGRES` | URL de PostgreSQL en la nube |
 | `SECRET_KEY` | Firma de los JWT; debe ser única y secreta |
 | `DATABASE_ECHO` | `true` solo para depurar SQL |
+| `LOG_LEVEL` | Nivel de logging de la aplicación (defecto `INFO`) |
 | `HTTP_PORT` | Puerto público de Nginx, por defecto `80` |
 | `RUN_MIGRATIONS` | Aplica `alembic upgrade head` al arrancar |
 | `WEB_CONCURRENCY` | Workers de Uvicorn, por defecto `1` |
@@ -166,6 +167,12 @@ público se debe agregar TLS, por ejemplo:
 
 Para datos de salud y solicitudes ciudadanas, HTTPS debe considerarse
 obligatorio fuera de una red interna de confianza.
+
+Nginx ya envía `Strict-Transport-Security`, `Content-Security-Policy` y
+`Permissions-Policy` en todas las respuestas. HSTS solo surte efecto cuando el
+sitio se sirve por HTTPS, por lo que el terminador TLS debe quedar delante de
+Nginx. Si `VITE_API_URL` apunta a un origen distinto del frontend, ese origen
+debe agregarse a `connect-src` en la CSP.
 
 ## 8. Notas de operación
 

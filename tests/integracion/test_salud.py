@@ -5,7 +5,9 @@ async def test_health_responde_ok(client) -> None:
     respuesta = await client.get("/health")
 
     assert respuesta.status_code == 200
-    assert respuesta.json() == {"status": "ok"}
+    cuerpo = respuesta.json()
+    assert cuerpo["status"] == "ok"
+    assert cuerpo["database"] == "ok"
 
 
 async def test_raiz_entrega_nombre_y_version(client) -> None:

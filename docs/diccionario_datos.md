@@ -133,7 +133,7 @@ en `detalle_solicitud`. Por eso la **consulta pública por código nunca expone
 | `datos_documento` | `JSONB` | NOT NULL, CHECK `jsonb_typeof = 'object'` | Calificaciones y comentarios |
 
 **Propósito:** almacenamiento documental flexible de evaluaciones ciudadanas
-anónimas (Ley N° 19.628). No referencia a `usuario`.
+anónimas (Ley N° 21.719). No referencia a `usuario`.
 
 **Estructura sugerida de `datos_documento`:**
 
