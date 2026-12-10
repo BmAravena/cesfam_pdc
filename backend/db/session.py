@@ -52,12 +52,13 @@ if uses_pgbouncer:
         "prepared_statement_cache_size": 0,
     }
 
-# pool_pre_ping=False: el ping de checkout agrega un round-trip por request.
-# Con pool_recycle=1800 las conexiones ociosas se reciclan antes del corte del
-# pooler (~30 min), así que no hace falta pagar ese ping en cada request.
+# pool_pre_ping descarta conexiones muertas antes de usarlas (cuesta un
+# round-trip por request). Se puede desactivar con DB_POOL_PRE_PING=false si
+# prima la latencia; pool_recycle sigue reciclando conexiones ociosas antes
+# del corte del pooler (~30 min).
 _engine_options = {
     "echo": settings.DATABASE_ECHO,
-    "pool_pre_ping": False,
+    "pool_pre_ping": settings.DB_POOL_PRE_PING,
     "pool_recycle": 1800,  # el pooler de Supabase corta conexiones ociosas (~30 min)
     "pool_size": 5,
     "max_overflow": 10,

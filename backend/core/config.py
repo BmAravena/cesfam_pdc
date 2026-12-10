@@ -14,6 +14,12 @@ class Settings(BaseSettings):
     # database settings
     DATABASE_URL_POSTGRES: str
     DATABASE_ECHO: bool = False  # True para ver el SQL generado en consola
+    # Descarta conexiones muertas antes de usarlas. Cuesta un round-trip por
+    # request, pero evita el primer error tras un corte de red o del pooler.
+    DB_POOL_PRE_PING: bool = True
+    # Segundos que el cliente debe esperar antes de reintentar cuando la base
+    # no responde (cabecera Retry-After de las respuestas 503).
+    DB_UNAVAILABLE_RETRY_AFTER: int = 30
 
     # security settings
     SECRET_KEY: str

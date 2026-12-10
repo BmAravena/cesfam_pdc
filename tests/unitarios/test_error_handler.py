@@ -3,9 +3,18 @@
 import json
 from types import SimpleNamespace
 
-from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.exc import (
+    InternalError,
+    OperationalError,
+    ProgrammingError,
+    SQLAlchemyError,
+)
 
-from backend.main import health, unhandled_exception_handler
+from backend.main import (
+    health,
+    sqlalchemy_error_handler,
+    unhandled_exception_handler,
+)
 
 
 class _RequestFake:
@@ -34,3 +43,61 @@ async def test_health_devuelve_503_si_la_base_falla() -> None:
 
     assert respuesta.status_code == 503
     assert json.loads(respuesta.body)["database"] == "unavailable"
+
+
+async def test_error_de_conexion_devuelve_503() -> None:
+    error = OperationalError(
+        "SELECT 1",
+        {},
+        Exception("base no disponible"),
+    )
+
+    respuesta = await sqlalchemy_error_handler(_RequestFake(), error)
+
+    assert respuesta.status_code == 503
+    assert int(respuesta.headers["Retry-After"]) > 0
+    assert json.loads(respuesta.body) == {
+        "detail": (
+            "El servicio no está disponible temporalmente. "
+            "Intente nuevamente en unos minutos."
+        )
+    }
+
+
+async def test_error_de_base_no_connection_devuelve_500() -> None:
+    respuesta = await sqlalchemy_error_handler(
+        _RequestFake(),
+        SQLAlchemyError("error de datos"),
+    )
+
+    assert respuesta.status_code == 500
+    assert json.loads(respuesta.body) == {"detail": "Error interno del servidor"}
+
+
+async def test_error_de_supabase_pausado_devuelve_503() -> None:
+    # Supabase pausado responde con InternalServerError y ENOTFOUND en el
+    # mensaje, no con un OperationalError de conexión.
+    error = InternalError(
+        "SELECT 1",
+        {},
+        Exception(
+            "(ENOTFOUND) tenant/user postgres.axepivvlsvbkrxllujxg not found"
+        ),
+    )
+
+    respuesta = await sqlalchemy_error_handler(_RequestFake(), error)
+
+    assert respuesta.status_code == 503
+    assert int(respuesta.headers["Retry-After"]) > 0
+
+
+async def test_error_de_esquema_no_se_confunde_con_caida() -> None:
+    error = ProgrammingError(
+        "SELECT 1 FROM intento_login",
+        {},
+        Exception('relation "intento_login" does not exist'),
+    )
+
+    respuesta = await sqlalchemy_error_handler(_RequestFake(), error)
+
+    assert respuesta.status_code == 500

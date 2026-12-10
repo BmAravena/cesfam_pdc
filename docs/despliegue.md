@@ -47,6 +47,10 @@ Variables principales:
 | `SECRET_KEY` | Firma de los JWT; debe ser única y secreta |
 | `DATABASE_ECHO` | `true` solo para depurar SQL |
 | `LOG_LEVEL` | Nivel de logging de la aplicación (defecto `INFO`) |
+| `DB_POOL_PRE_PING` | Descarta conexiones muertas antes de usarlas (defecto `true`) |
+| `DB_UNAVAILABLE_RETRY_AFTER` | Segundos de `Retry-After` en respuestas 503 (defecto `30`) |
+| `MIGRATION_MAX_INTENTOS` | Reintentos de `alembic upgrade head` al arrancar (defecto `10`) |
+| `MIGRATION_RETRY_SEGUNDOS` | Espera entre reintentos de migración (defecto `5`) |
 | `HTTP_PORT` | Puerto público de Nginx, por defecto `80` |
 | `RUN_MIGRATIONS` | Aplica `alembic upgrade head` al arrancar |
 | `WEB_CONCURRENCY` | Workers de Uvicorn, por defecto `1` |
@@ -182,6 +186,40 @@ El backend configura `pool_size=5` y `max_overflow=10` por proceso. Cada worker
 de Uvicorn crea su propio pool. Si se aumenta `WEB_CONCURRENCY`, hay que
 considerar el límite de conexiones del proveedor de base de datos.
 
+Con `DB_POOL_PRE_PING=true` (por defecto), SQLAlchemy verifica cada conexión
+antes de entregarla. Cuesta un round-trip por request, pero evita el primer
+error después de un corte de red o del pooler de Supabase.
+
+### Caída de la base de datos
+
+Si Supabase deja de responder, el comportamiento esperado es:
+
+1. El frontend sigue cargando: Nginx sirve los archivos estáticos de React.
+2. `GET /health` responde **503** con `database: unavailable`.
+3. Los endpoints que usan la base responden **503** con un mensaje claro y la
+   cabecera `Retry-After` (no un 500 genérico). Esto incluye el caso de
+   Supabase pausado, que responde con `InternalError (ENOTFOUND) tenant/user
+   ... not found` en lugar de un error de conexión típico.
+4. El frontend muestra el aviso global "Servicio temporalmente no disponible"
+   y un botón para reintentar. El mensaje al usuario no expone detalles de
+   infraestructura; el detalle técnico queda solo en los logs del backend.
+5. El backend no se reinicia y, cuando la base vuelve, se recupera solo: el
+   pool descarta las conexiones muertas y las nuevas peticiones funcionan.
+6. Si la caída ocurre al arrancar, el entrypoint reintenta `alembic upgrade
+   head` según `MIGRATION_MAX_INTENTOS` y `MIGRATION_RETRY_SEGUNDOS` antes de
+   fallar.
+
+Para diagnosticar:
+
+```bash
+docker compose ps                 # backend/web en estado healthy/unhealthy
+docker compose logs --tail=100 backend
+curl -i http://localhost/health   # 200 ok o 503 database: unavailable
+```
+
+Revisar también el estado del proyecto en Supabase y la conectividad saliente
+de la instancia EC2 hacia el puerto de la base.
+
 ### IP de auditoría
 
 La auditoría y los requerimientos guardan `request.client.host`. Nginx envía
@@ -223,6 +261,7 @@ Si en producción no se desean exponer, se pueden desactivar en
 | Síntoma | Revisión |
 |---|---|
 | Nginx responde `502` | `docker compose logs backend`; backend unhealthy o migración fallida |
+| La API responde `503` | Base de datos no disponible; revisar `/health` y el estado de Supabase |
 | `relation ... does not exist` | Ejecutar migraciones |
 | `port is already allocated` | Cambiar `HTTP_PORT` en `.env` |
 | Error de conexión a la base | Revisar `DATABASE_URL_POSTGRES`, SSL y acceso saliente |

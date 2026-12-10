@@ -7,7 +7,12 @@ from typing import Annotated
 from fastapi import Depends, FastAPI, Request, status
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
-from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.exc import (
+    InterfaceError,
+    InternalError,
+    OperationalError,
+    SQLAlchemyError,
+)
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.api.v1.router import api_router
@@ -112,6 +117,85 @@ async def business_rule_handler(request: Request, exc: BusinessRuleError):
 @app.exception_handler(PermissionDenied)
 async def permission_denied_handler(request: Request, exc: PermissionDenied):
     return _error_response(exc, status.HTTP_403_FORBIDDEN)
+
+
+# Errores de asyncpg que indican que el servidor no está disponible. Incluye
+# el caso de Supabase pausado, que responde con InternalServerError
+# "(ENOTFOUND) tenant/user ... not found" en vez de un error de conexión.
+_ERRORES_ASYNCPG_NO_DISPONIBLE = frozenset(
+    {
+        "CannotConnectNowError",
+        "ConnectionDoesNotExistError",
+        "ConnectionFailureError",
+        "ConnectionRejectionError",
+        "InternalServerError",
+        "InvalidAuthorizationSpecificationError",
+        "InvalidPasswordError",
+        "TooManyConnectionsError",
+    }
+)
+
+
+def _es_error_de_conexion(exc: SQLAlchemyError) -> bool:
+    """Distingue una caída de la base de un error de datos o de código."""
+    if isinstance(exc, (OperationalError, InterfaceError, InternalError)):
+        return True
+    if getattr(exc, "connection_invalidated", False):
+        return True
+
+    original = getattr(exc, "orig", None)
+    if original is None:
+        return False
+    if isinstance(original, (ConnectionError, TimeoutError, OSError)):
+        return True
+
+    nombres = {tipo.__name__ for tipo in type(original).__mro__}
+    if nombres & _ERRORES_ASYNCPG_NO_DISPONIBLE:
+        return True
+
+    mensaje = str(original).lower()
+    return any(
+        marca in mensaje
+        for marca in ("tenant/user", "enotfound", "connection refused")
+    )
+
+
+@app.exception_handler(SQLAlchemyError)
+async def sqlalchemy_error_handler(
+    request: Request,
+    exc: SQLAlchemyError,
+) -> JSONResponse:
+    """Traduce una caída de la base a 503 y no a un 500 genérico."""
+    if _es_error_de_conexion(exc):
+        logger.warning(
+            "database_unavailable method=%s path=%s",
+            request.method,
+            request.url.path,
+            exc_info=exc,
+        )
+        return JSONResponse(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            content={
+                "detail": (
+                    "El servicio no está disponible temporalmente. "
+                    "Intente nuevamente en unos minutos."
+                )
+            },
+            headers={
+                "Retry-After": str(settings.DB_UNAVAILABLE_RETRY_AFTER)
+            },
+        )
+
+    logger.error(
+        "database_error method=%s path=%s",
+        request.method,
+        request.url.path,
+        exc_info=exc,
+    )
+    return JSONResponse(
+        status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+        content={"detail": "Error interno del servidor"},
+    )
 
 
 @app.exception_handler(Exception)

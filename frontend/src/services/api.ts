@@ -5,7 +5,24 @@ import { clearToken, getToken } from '../lib/auth'
 /** Evento global que escucha AuthContext cuando la sesión deja de ser válida. */
 export const UNAUTHORIZED_EVENT = 'oirs:unauthorized'
 
+/** Eventos globales para avisar que el servicio (o la base) no responde. */
+export const SERVICE_UNAVAILABLE_EVENT = 'oirs:service-unavailable'
+export const SERVICE_AVAILABLE_EVENT = 'oirs:service-available'
+
 const LOGIN_PATH = '/auth/login'
+const ESTADOS_SERVICIO_CAIDO = new Set([502, 503, 504])
+
+let servicioNoDisponible = false
+
+function actualizarEstadoServicio(noDisponible: boolean): void {
+  if (servicioNoDisponible === noDisponible) return
+  servicioNoDisponible = noDisponible
+  window.dispatchEvent(
+    new CustomEvent(
+      noDisponible ? SERVICE_UNAVAILABLE_EVENT : SERVICE_AVAILABLE_EVENT,
+    ),
+  )
+}
 
 /**
  * Error normalizado para que las vistas no dependan de la forma exacta
@@ -111,7 +128,10 @@ api.interceptors.request.use((config) => {
  * mediante un evento para que el router redirija a /login sin recargar.
  */
 api.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    actualizarEstadoServicio(false)
+    return response
+  },
   (error: AxiosError<FastApiErrorBody>) => {
     const status = error.response?.status
     const isLoginRequest = error.config?.url?.includes(LOGIN_PATH) ?? false
@@ -119,6 +139,10 @@ api.interceptors.response.use(
     if (status === 401 && !isLoginRequest) {
       clearToken()
       window.dispatchEvent(new CustomEvent(UNAUTHORIZED_EVENT))
+    }
+
+    if (status !== undefined && ESTADOS_SERVICIO_CAIDO.has(status)) {
+      actualizarEstadoServicio(true)
     }
 
     return Promise.reject(normalizeError(error))
