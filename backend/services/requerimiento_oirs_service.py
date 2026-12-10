@@ -1,5 +1,5 @@
 import secrets
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, timezone
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -8,8 +8,9 @@ from backend.api.v1.schemas.requerimiento_oirs import (
     RequerimientoOirsPublicoResponse,
     RequerimientoOirsUpdate,
 )
-from backend.db.models.auditoria_log import AuditoriaLog
+from backend.core.feriados import sumar_dias_habiles as _sumar_dias_habiles
 from backend.core.tiempo import hoy_chile
+from backend.db.models.auditoria_log import AuditoriaLog
 from backend.db.models.establecimiento import Establecimiento
 from backend.db.models.requerimiento_oirs import (
     ESTADOS_REQUERIMIENTO,
@@ -34,14 +35,12 @@ DIAS_HABILES_PLAZO = 15  # Ley N° 20.584
 
 
 def sumar_dias_habiles(inicio: date, dias: int) -> date:
-    """Suma días hábiles (lunes a viernes), sin considerar feriados."""
-    actual = inicio
-    restantes = dias
-    while restantes > 0:
-        actual += timedelta(days=1)
-        if actual.weekday() < 5:
-            restantes -= 1
-    return actual
+    """Suma días hábiles (lunes a viernes, excluyendo feriados).
+
+    La lógica del calendario vive en `backend.core.feriados`; se mantiene
+    esta función por compatibilidad con los llamados existentes.
+    """
+    return _sumar_dias_habiles(inicio, dias)
 
 
 class RequerimientoOirsService:

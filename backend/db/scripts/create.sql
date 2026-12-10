@@ -7,8 +7,8 @@
 -- Script DDL basado en el Modelo de Datos Relacional (ACID/RBAC) + Documental (JSONB)
 --
 -- Nota: fecha_limite NO se calcula con trigger. Se calcula en la capa de
--- servicio (15 días hábiles, Ley N° 20.584), para no cargar la base de datos
--- con la lógica de feriados chilenos.
+-- servicio (15 días hábiles, Ley N° 20.584). El calendario de feriados vive
+-- en backend/core/feriados.py.
 -- =========================================================================
 
 -- 1. Tabla: rol (Control de Acceso Basado en Roles - RBAC)

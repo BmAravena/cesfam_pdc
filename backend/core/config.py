@@ -19,6 +19,15 @@ class Settings(BaseSettings):
     ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 30
 
+    # Mitigación de fuerza bruta en el login: máximo de fallos por correo y
+    # por IP dentro de la ventana, y retención de los registros de intento.
+    LOGIN_MAX_INTENTOS_EMAIL: int = 5
+    # Un umbral de 0 desactiva esa dimensión. La IP se deja más holgada
+    # porque varios funcionarios pueden compartir la salida a Internet.
+    LOGIN_MAX_INTENTOS_IP: int = 50
+    LOGIN_VENTANA_MINUTOS: int = 15
+    LOGIN_RETENCION_HORAS: int = 24
+
     # email domain verification (MX/A) for internal accounts
     EMAIL_DNS_TIMEOUT: float = 3.0
     EMAIL_DNS_CACHE_TTL: int = 3600

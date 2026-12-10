@@ -50,6 +50,10 @@ Variables principales:
 | `RUN_MIGRATIONS` | Aplica `alembic upgrade head` al arrancar |
 | `WEB_CONCURRENCY` | Workers de Uvicorn, por defecto `1` |
 | `FORWARDED_ALLOW_IPS` | IPs de proxy confiables para `X-Forwarded-For` |
+| `LOGIN_MAX_INTENTOS_EMAIL` | Fallos permitidos por correo antes de bloquear (defecto `5`; `0` desactiva) |
+| `LOGIN_MAX_INTENTOS_IP` | Fallos permitidos por IP antes de bloquear (defecto `50`; `0` desactiva) |
+| `LOGIN_VENTANA_MINUTOS` | Ventana de conteo y duración del bloqueo (defecto `15`) |
+| `LOGIN_RETENCION_HORAS` | Retención de los registros de intento (defecto `24`) |
 | `VITE_API_URL` | URL de API compilada en el frontend |
 | `EMAIL_DNS_TIMEOUT` | Segundos de espera por consulta DNS (por defecto `3.0`) |
 | `EMAIL_DNS_CACHE_TTL` | Segundos que se cachea el resultado por dominio (por defecto `3600`) |

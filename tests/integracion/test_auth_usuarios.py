@@ -5,6 +5,7 @@ from unittest.mock import AsyncMock
 
 from sqlalchemy import select
 
+from backend.core.config import settings
 from backend.core.password_reset import hash_token_reset
 from backend.db.models.password_reset_token import PasswordResetToken
 from backend.db.models.usuario import Usuario
@@ -42,6 +43,60 @@ async def test_login_con_password_incorrecta(client, datos_base) -> None:
 
     assert respuesta.status_code == 401
     assert respuesta.json()["detail"] == "Credenciales inválidas"
+
+
+async def test_login_bloquea_tras_intentos_fallidos(client, datos_base) -> None:
+    for _ in range(settings.LOGIN_MAX_INTENTOS_EMAIL):
+        intento = await client.post(
+            "/api/v1/auth/login",
+            data={
+                "username": datos_base.email_admin,
+                "password": "Incorrecta1!",
+            },
+        )
+        assert intento.status_code == 401
+
+    bloqueado = await client.post(
+        "/api/v1/auth/login",
+        data={
+            "username": datos_base.email_admin,
+            "password": PASSWORD_PRUEBA,
+        },
+    )
+
+    assert bloqueado.status_code == 429
+    assert int(bloqueado.headers["Retry-After"]) > 0
+
+
+async def test_login_exitoso_limpia_los_fallos(client, datos_base) -> None:
+    for _ in range(settings.LOGIN_MAX_INTENTOS_EMAIL - 1):
+        intento = await client.post(
+            "/api/v1/auth/login",
+            data={
+                "username": datos_base.email_admin,
+                "password": "Incorrecta1!",
+            },
+        )
+        assert intento.status_code == 401
+
+    correcto = await client.post(
+        "/api/v1/auth/login",
+        data={
+            "username": datos_base.email_admin,
+            "password": PASSWORD_PRUEBA,
+        },
+    )
+    assert correcto.status_code == 200
+
+    # Los fallos anteriores se limpiaron: un nuevo fallo no bloquea aún.
+    nuevo_fallo = await client.post(
+        "/api/v1/auth/login",
+        data={
+            "username": datos_base.email_admin,
+            "password": "Incorrecta1!",
+        },
+    )
+    assert nuevo_fallo.status_code == 401
 
 
 async def test_login_de_usuario_inactivo_falla(

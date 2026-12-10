@@ -170,6 +170,24 @@ invalida los enlaces anteriores del mismo usuario. El token vence según
 
 ---
 
+## 8. `intento_login`
+
+| Campo | Tipo | Restricción | Descripción |
+|---|---|---|---|
+| `id_intento` | `BIGSERIAL` | PK | Identificador del intento |
+| `email_hash` | `VARCHAR(64)` | NOT NULL | SHA-256 del correo normalizado (nunca el correo en claro) |
+| `ip_origen` | `INET` | — | IP desde la que se intentó el login |
+| `exitoso` | `BOOLEAN` | NOT NULL, DEFAULT `false` | Resultado del intento |
+| `fecha` | `TIMESTAMPTZ` | NOT NULL, DEFAULT `CURRENT_TIMESTAMP` | Momento del intento |
+
+**Propósito:** mitigar fuerza bruta en `/api/v1/auth/login`. El login bloquea
+temporalmente por correo y por IP cuando se superan los umbrales configurados
+(`LOGIN_MAX_INTENTOS_EMAIL`, `LOGIN_MAX_INTENTOS_IP`, `LOGIN_VENTANA_MINUTOS`).
+No guarda datos personales en claro y purga los registros más antiguos que
+`LOGIN_RETENCION_HORAS`. Un umbral en `0` desactiva esa dimensión.
+
+---
+
 ## Zona horaria y vistas de lectura
 
 Las columnas de fecha y hora (`fecha_respuesta`, `timestamp`, etc.) son
@@ -194,7 +212,7 @@ Las tablas base siguen siendo la fuente de verdad y permanecen en UTC.
 
 ## Reglas de integridad transversales
 
-1. **Claves primarias** en las 7 entidades.
+1. **Claves primarias** en las 8 entidades.
 2. **Claves foráneas** con `ON DELETE RESTRICT` por defecto; auditoría usa
    `SET NULL` para preservar el historial.
 3. **UNIQUE** en `rol.nombre_rol`, `usuario.rut`, `usuario.email`,
