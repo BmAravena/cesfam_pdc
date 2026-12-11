@@ -1,0 +1,23 @@
+# Modo bootstrap: todavía no existe el certificado. Solo se sirve el desafío
+# ACME de Let's Encrypt; el resto se redirige a HTTPS una vez emitido el
+# certificado y reiniciado el contenedor.
+server {
+    listen 80;
+    server_name ${DOMAIN};
+
+    server_tokens off;
+
+    location = /healthz {
+        return 200 "ok";
+    }
+
+    location ^~ /.well-known/acme-challenge/ {
+        root /var/www/certbot;
+        default_type "text/plain";
+        access_log off;
+    }
+
+    location / {
+        return 301 https://${DOMAIN}$request_uri;
+    }
+}

@@ -48,9 +48,14 @@ app = FastAPI(
     lifespan=lifespan,
     # Documentación técnica bajo el prefijo de la API. Nginx solo reenvía
     # /api/ al backend, así que estas rutas funcionan a través del proxy.
-    docs_url=f"{settings.API_V1_STR}/docs",
-    redoc_url=f"{settings.API_V1_STR}/redoc",
-    openapi_url=f"{settings.API_V1_STR}/openapi.json",
+    # DOCS_ENABLED=false deshabilita Swagger, ReDoc y el esquema OpenAPI.
+    docs_url=f"{settings.API_V1_STR}/docs" if settings.DOCS_ENABLED else None,
+    redoc_url=f"{settings.API_V1_STR}/redoc" if settings.DOCS_ENABLED else None,
+    openapi_url=(
+        f"{settings.API_V1_STR}/openapi.json"
+        if settings.DOCS_ENABLED
+        else None
+    ),
 )
 
 app.include_router(api_router, prefix=settings.API_V1_STR)

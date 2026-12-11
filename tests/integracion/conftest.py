@@ -34,6 +34,8 @@ if not _RAIZ.joinpath(".env").exists():
         "postgresql+asyncpg://postgres:postgres@127.0.0.1:55432/cesfam_test",
     )
 os.environ.setdefault("SECRET_KEY", "clave-solo-para-pruebas")
+# Las pruebas de documentación necesitan Swagger/OpenAPI habilitados.
+os.environ.setdefault("DOCS_ENABLED", "true")
 
 from httpx import ASGITransport, AsyncClient  # noqa: E402
 from sqlalchemy import text  # noqa: E402

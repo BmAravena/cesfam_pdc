@@ -3,16 +3,17 @@
 Esta configuración levanta dos contenedores:
 
 ```text
-web (Nginx)  ──>  backend (FastAPI/Uvicorn)  ──>  PostgreSQL en la nube
+web (Nginx + TLS)  ──>  backend (FastAPI/Uvicorn)  ──>  PostgreSQL en la nube
 ```
 
-- **web** sirve el frontend compilado y hace proxy de `/api/` al backend.
+- **web** sirve el frontend compilado, hace proxy de `/api/` y termina TLS
+  con el certificado emitido por Certbot.
 - **backend** ejecuta FastAPI con Uvicorn.
 - **PostgreSQL** sigue siendo el servicio administrado de la nube; no se
   incluye un contenedor de base de datos.
 
-Solo se publica el puerto de Nginx. El backend queda accesible únicamente
-dentro de la red de Docker.
+Solo se publican los puertos 80 y 443 de Nginx. El backend queda accesible
+únicamente dentro de la red de Docker.
 
 ## 1. Requisitos
 
@@ -47,11 +48,16 @@ Variables principales:
 | `SECRET_KEY` | Firma de los JWT; debe ser única y secreta |
 | `DATABASE_ECHO` | `true` solo para depurar SQL |
 | `LOG_LEVEL` | Nivel de logging de la aplicación (defecto `INFO`) |
+| `DOCS_ENABLED` | Habilita Swagger/ReDoc/OpenAPI (defecto `false`) |
 | `DB_POOL_PRE_PING` | Descarta conexiones muertas antes de usarlas (defecto `true`) |
 | `DB_UNAVAILABLE_RETRY_AFTER` | Segundos de `Retry-After` en respuestas 503 (defecto `30`) |
 | `MIGRATION_MAX_INTENTOS` | Reintentos de `alembic upgrade head` al arrancar (defecto `10`) |
 | `MIGRATION_RETRY_SEGUNDOS` | Espera entre reintentos de migración (defecto `5`) |
-| `HTTP_PORT` | Puerto público de Nginx, por defecto `80` |
+| `HTTP_PORT` | Puerto público HTTP de Nginx, por defecto `80` |
+| `HTTPS_PORT` | Puerto público HTTPS de Nginx, por defecto `443` |
+| `TLS_ENABLED` | Activa TLS en Nginx (`true` en producción, `false` en local) |
+| `DOMAIN` | Dominio del certificado, sin `https://` ni barra final |
+| `CERTBOT_EMAIL` | Correo de contacto para Let's Encrypt |
 | `RUN_MIGRATIONS` | Aplica `alembic upgrade head` al arrancar |
 | `WEB_CONCURRENCY` | Workers de Uvicorn, por defecto `1` |
 | `FORWARDED_ALLOW_IPS` | IPs de proxy confiables para `X-Forwarded-For` |
@@ -109,7 +115,8 @@ docker compose logs -f backend
 docker compose logs -f web
 ```
 
-Abrir `http://localhost` o `http://localhost:${HTTP_PORT}`.
+Abrir `http://localhost` (con `TLS_ENABLED=false`) o
+`https://<DOMAIN>` (con `TLS_ENABLED=true`).
 
 ## 4. Migraciones
 
@@ -159,24 +166,117 @@ El nuevo backend aplica las migraciones pendientes al arrancar, salvo que
 Antes de actualizar en producción se recomienda respaldar la base de datos
 según el mecanismo del proveedor.
 
-## 7. HTTPS
+## 7. HTTPS con Nginx + Certbot (Let's Encrypt)
 
-La configuración incluida sirve HTTP en el puerto `80`. Para un entorno
-público se debe agregar TLS, por ejemplo:
+La configuración tiene dos modos, controlados desde `.env`:
 
-- Terminar HTTPS en este mismo Nginx, montando certificados y agregando un
-  `server` en el puerto `443` con redirección desde `80`.
-- O colocar un proxy inverso delante (Caddy, Traefik, Nginx del host) que
-  termine TLS y reenvíe a `http://localhost:80`.
+- `TLS_ENABLED=false`: Nginx sirve HTTP en el puerto 80 (desarrollo local o
+  red interna de confianza).
+- `TLS_ENABLED=true`: Nginx sirve HTTPS en el puerto 443 y redirige 80 → 443.
+  El certificado lo emite y renueva Certbot mediante el desafío HTTP-01.
 
-Para datos de salud y solicitudes ciudadanas, HTTPS debe considerarse
-obligatorio fuera de una red interna de confianza.
+### 7.1 Requisitos
 
-Nginx ya envía `Strict-Transport-Security`, `Content-Security-Policy` y
-`Permissions-Policy` en todas las respuestas. HSTS solo surte efecto cuando el
-sitio se sirve por HTTPS, por lo que el terminador TLS debe quedar delante de
-Nginx. Si `VITE_API_URL` apunta a un origen distinto del frontend, ese origen
-debe agregarse a `connect-src` en la CSP.
+- Un subdominio gratuito de DuckDNS apuntando a la Elastic IP de la EC2.
+- Puertos 80 y 443 abiertos en el Security Group.
+- Variables en `.env`:
+
+```env
+TLS_ENABLED=true
+DOMAIN=cesfam-pdc.duckdns.org
+CERTBOT_EMAIL=correo@institucion.cl
+HTTP_PORT=80
+HTTPS_PORT=443
+FRONTEND_URL=https://cesfam-pdc.duckdns.org
+```
+
+`DOMAIN` debe ir **sin** `https://` y **sin** barra final.
+
+### 7.2 Configurar DuckDNS
+
+1. Crear la cuenta y el subdominio en https://www.duckdns.org.
+2. Asociar la IP pública de la EC2 (idealmente una Elastic IP).
+3. Verificar la resolución:
+
+```bash
+nslookup cesfam-pdc.duckdns.org
+```
+
+### 7.3 Primera emisión del certificado
+
+1. Levantar el stack:
+
+```bash
+docker compose up -d --build
+```
+
+Nginx arranca en **modo bootstrap**: solo responde el desafío ACME y redirige
+el resto a HTTPS.
+
+2. Emitir el certificado:
+
+```bash
+sh scripts/tls-init.sh
+```
+
+O manualmente:
+
+```bash
+docker compose run --rm certbot certonly \
+  --webroot -w /var/www/certbot \
+  -d cesfam-pdc.duckdns.org \
+  --email correo@institucion.cl \
+  --agree-tos --non-interactive
+docker compose restart web
+```
+
+3. Verificar:
+
+```bash
+curl -I https://cesfam-pdc.duckdns.org
+curl -I http://cesfam-pdc.duckdns.org   # debe redirigir a HTTPS
+```
+
+Para pruebas, usar el entorno staging de Let's Encrypt y evitar límites de
+emisión:
+
+```bash
+sh scripts/tls-init.sh --staging
+```
+
+Después se repite sin `--staging` para obtener el certificado real.
+
+### 7.4 Renovación automática
+
+Certbot renueva cuando faltan menos de 30 días. Programar una tarea diaria:
+
+```bash
+crontab -e
+```
+
+```cron
+0 3 * * * cd /opt/cesfam_pdc && sh scripts/tls-renew.sh >> /var/log/cesfam-tls.log 2>&1
+```
+
+El script renueva (si corresponde) y recarga Nginx sin cortar el servicio.
+
+### 7.5 Seguridad del despliegue
+
+- Security Group: 443 abierto al público; 80 para ACME y redirección; 22
+  restringido a la IP de administración.
+- Nunca publicar el puerto 8000 del backend.
+- `DOCS_ENABLED=false` en producción.
+- HSTS, CSP y Permissions-Policy se envían desde Nginx.
+- Si `VITE_API_URL` apunta a otro origen, agregarlo a `connect-src` en la CSP.
+
+### 7.6 Diagnóstico
+
+| Síntoma | Revisión |
+|---|---|
+| Certbot no valida el dominio | DNS apunta a la IP correcta y el puerto 80 es accesible |
+| Nginx responde 502 tras emitir | Revisar `docker compose logs web` y los archivos en `/etc/letsencrypt/live/$DOMAIN` |
+| El sitio sigue en HTTP | Confirmar `TLS_ENABLED=true` y reiniciar `web` |
+| Error de límite de Let's Encrypt | Usar `--staging` durante las pruebas |
 
 ## 8. Notas de operación
 
@@ -243,7 +343,12 @@ contenedor se recrea.
 
 ### Documentación técnica
 
-FastAPI expone su documentación a través de Nginx (que solo reenvía `/api/`):
+La documentación se controla con la variable `DOCS_ENABLED` del `.env`:
+
+- `DOCS_ENABLED=true` → Swagger UI, ReDoc y esquema OpenAPI disponibles.
+- `DOCS_ENABLED=false` → las tres rutas responden **404**.
+
+Con la documentación activa:
 
 - Swagger UI: `http://localhost/api/v1/docs` (o `http://localhost/docs`)
 - ReDoc: `http://localhost/api/v1/redoc` (o `http://localhost/redoc`)
@@ -252,9 +357,17 @@ FastAPI expone su documentación a través de Nginx (que solo reenvía `/api/`):
 El botón **Authorize** de Swagger usa `POST /api/v1/auth/login`. Las rutas
 cortas `/docs`, `/redoc` y `/openapi.json` redirigen a las anteriores.
 
-Si en producción no se desean exponer, se pueden desactivar en
-`backend/main.py` pasando `docs_url=None`, `redoc_url=None` y
-`openapi_url=None` al crear la aplicación.
+Para cambiar el valor:
+
+1. Editar `DOCS_ENABLED` en el `.env` de la raíz del proyecto (local o EC2).
+2. Recrear el backend para que lea la nueva variable:
+   ```bash
+   docker compose up -d --force-recreate backend
+   ```
+
+En producción se recomienda `DOCS_ENABLED=false`. Si el tribunal necesita ver
+la documentación en la EC2, se puede dejar en `true` pero protegida con
+Basic Auth en Nginx y siempre sobre HTTPS.
 
 ## 9. Diagnóstico rápido
 
@@ -267,5 +380,5 @@ Si en producción no se desean exponer, se pueden desactivar en
 | Error de conexión a la base | Revisar `DATABASE_URL_POSTGRES`, SSL y acceso saliente |
 | No inicia el backend | `docker compose logs backend`; validar `SECRET_KEY` y migraciones |
 | Entrada `/api/` devuelve 404 | Confirmar que la ruta empieza con `/api/v1` |
-| El frontend muestra 404 al recargar | Revisar `try_files ... /index.html` en `frontend/nginx.conf` |
+| El frontend muestra 404 al recargar | Revisar `try_files ... /index.html` en `frontend/nginx/snippets/app-locations.conf` |
 | IP incorrecta en auditoría | Confirmar que se usa Nginx y no se publicó el backend directamente |

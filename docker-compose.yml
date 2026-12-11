@@ -34,14 +34,22 @@ services:
       dockerfile: Dockerfile
       args:
         VITE_API_URL: "${VITE_API_URL:-/api/v1}"
+    environment:
+      DOMAIN: "${DOMAIN:-}"
+      # true en EC2/producción; false para desarrollo local por HTTP.
+      TLS_ENABLED: "${TLS_ENABLED:-false}"
     ports:
       - "${HTTP_PORT:-80}:80"
+      - "${HTTPS_PORT:-443}:443"
+    volumes:
+      - certbot_conf:/etc/letsencrypt:ro
+      - certbot_www:/var/www/certbot:ro
     depends_on:
       backend:
         condition: service_healthy
     restart: unless-stopped
     healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/ >/dev/null || exit 1"]
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/healthz >/dev/null || exit 1"]
       interval: 30s
       timeout: 5s
       retries: 3
@@ -49,6 +57,21 @@ services:
     networks:
       - oirs
 
+  # Herramienta para emitir y renovar certificados. No se inicia con `up`;
+  # se ejecuta con `docker compose run --rm certbot ...` o los scripts TLS.
+  certbot:
+    image: certbot/certbot:latest
+    profiles: ["tools"]
+    volumes:
+      - certbot_conf:/etc/letsencrypt
+      - certbot_www:/var/www/certbot
+    networks:
+      - oirs
+
 networks:
   oirs:
     driver: bridge
+
+volumes:
+  certbot_conf:
+  certbot_www:

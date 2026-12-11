@@ -10,6 +10,10 @@ class Settings(BaseSettings):
     VERSION: str = "1.0.0"
     API_V1_STR: str = "/api/v1"
     LOG_LEVEL: str = "INFO"
+    # Habilita Swagger UI, ReDoc y el esquema OpenAPI. Por defecto queda
+    # desactivado (seguro para producción); en desarrollo se activa con
+    # DOCS_ENABLED=true en el .env.
+    DOCS_ENABLED: bool = False
 
     # database settings
     DATABASE_URL_POSTGRES: str
