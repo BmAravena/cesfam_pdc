@@ -6,7 +6,7 @@ import { useAniosRequerimientos } from '../../features/requerimientos/useAniosRe
 import { ANIO_ACTUAL } from '../../lib/anios'
 import { hasRole } from '../../lib/auth'
 import { queryKeys } from '../../lib/queryKeys'
-import { GESTION_ROLES } from '../../lib/roles'
+import { ADMIN_ONLY, GESTION_ROLES } from '../../lib/roles'
 import { useCachedQuery } from '../../lib/useCachedQuery'
 import {
   obtenerResumenRequerimientos,
@@ -117,12 +117,14 @@ export function DashboardPage() {
             >
               Ver métricas por CESFAM
             </Link>
-            <Link
-              to="/panel/auditoria"
-              className="rounded-xl border border-brand-300 bg-white px-4 py-2 text-sm font-semibold text-brand-800 transition-colors hover:bg-brand-100"
-            >
-              Ver auditoría
-            </Link>
+            {hasRole(user, ADMIN_ONLY) && (
+              <Link
+                to="/panel/auditoria"
+                className="rounded-xl border border-brand-300 bg-white px-4 py-2 text-sm font-semibold text-brand-800 transition-colors hover:bg-brand-100"
+              >
+                Ver auditoría
+              </Link>
+            )}
           </div>
         </section>
       )}

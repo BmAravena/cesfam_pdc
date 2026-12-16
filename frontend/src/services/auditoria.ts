@@ -16,7 +16,7 @@ export interface ListarAuditoriaParams {
   limit?: number
 }
 
-/** GET /auditoria — solo Administrador y Encargado OIRS Comunal. */
+/** GET /auditoria — exclusivo del Administrador del Sistema. */
 export async function listarAuditoria(
   params: ListarAuditoriaParams = {},
 ): Promise<AuditoriaLog[]> {

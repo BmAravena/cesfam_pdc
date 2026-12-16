@@ -69,6 +69,7 @@ su rol y centro base.
 **RBAC multi-sede:** el centro es el *centro base*. Los roles con alcance
 global (`Administrador del Sistema`, `Encargado OIRS Comunal`) pueden operar
 sobre cualquier establecimiento; `Funcionario Local` solo sobre el suyo.
+La consulta de `auditoria_log` es exclusiva del `Administrador del Sistema`.
 
 ---
 

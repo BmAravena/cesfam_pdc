@@ -6,7 +6,7 @@ import { ANIO_ACTUAL, rangoAnio } from '../lib/anios'
 import { hasRole } from '../lib/auth'
 import { prefetchCached } from '../lib/dataCache'
 import { queryKeys } from '../lib/queryKeys'
-import { ADMIN_ONLY, GESTION_ROLES } from '../lib/roles'
+import { ADMIN_ONLY } from '../lib/roles'
 import { listarAuditoria } from '../services/auditoria'
 import { obtenerReporteEncuestas } from '../services/encuestas'
 import { listarEstablecimientos } from '../services/establecimientos'
@@ -37,7 +37,7 @@ const navItems: NavItem[] = [
     label: 'Establecimientos',
     roles: ADMIN_ONLY,
   },
-  { to: '/panel/auditoria', label: 'Auditoría', roles: GESTION_ROLES },
+  { to: '/panel/auditoria', label: 'Auditoría', roles: ADMIN_ONLY },
 ]
 
 const navLinkClass = ({ isActive }: { isActive: boolean }) =>

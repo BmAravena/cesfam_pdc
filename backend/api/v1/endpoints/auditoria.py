@@ -10,7 +10,7 @@ from backend.core.security import require_roles
 from backend.db.models.usuario import Usuario
 from backend.db.session import get_db
 from backend.services.auditoria_log_service import AuditoriaLogService
-from backend.services.authz import ROL_ADMIN, ROL_COMUNAL
+from backend.services.authz import ROL_ADMIN
 
 router = APIRouter(prefix="/auditoria", tags=["auditoría"])
 
@@ -22,7 +22,7 @@ router = APIRouter(prefix="/auditoria", tags=["auditoría"])
 )
 async def listar_auditoria(
     db: Annotated[AsyncSession, Depends(get_db)],
-    _: Annotated[Usuario, Depends(require_roles(ROL_ADMIN, ROL_COMUNAL))],
+    _: Annotated[Usuario, Depends(require_roles(ROL_ADMIN))],
     id_usuario: Annotated[int | None, Query(gt=0)] = None,
     id_establecimiento: Annotated[int | None, Query(gt=0)] = None,
     accion: Annotated[str | None, Query(max_length=150)] = None,

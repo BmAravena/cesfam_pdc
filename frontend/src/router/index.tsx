@@ -21,7 +21,7 @@ import { EstablecimientosPage as EstablecimientosPublicPage } from '../pages/pub
 import { NuevaSolicitudPage } from '../pages/public/NuevaSolicitudPage'
 import { PortalPage } from '../pages/public/PortalPage'
 import { QuienesSomosPage } from '../pages/public/QuienesSomosPage'
-import { ADMIN_ONLY, GESTION_ROLES, PANEL_ROLES } from '../lib/roles'
+import { ADMIN_ONLY, PANEL_ROLES } from '../lib/roles'
 
 export const router = createBrowserRouter([
   {
@@ -70,8 +70,8 @@ export const router = createBrowserRouter([
                 ],
               },
               {
-                // Auditoría: Administrador y Encargado Comunal.
-                element: <RequireAuth allowedRoles={GESTION_ROLES} />,
+                // Auditoría: exclusiva del Administrador del Sistema.
+                element: <RequireAuth allowedRoles={ADMIN_ONLY} />,
                 children: [
                   { path: 'auditoria', element: <AuditoriaPage /> },
                 ],
