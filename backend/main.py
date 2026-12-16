@@ -17,7 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.api.v1.router import api_router
 from backend.core.config import settings
-from backend.db.session import close_db, get_db
+from backend.db.session import close_db, engine, get_db
 from backend.services.exceptions import (
     BusinessRuleError,
     ConflictError,
@@ -38,6 +38,16 @@ logger = logging.getLogger("cesfam.api")
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    # Calienta una conexión al arrancar para que el primer login/request no
+    # pague el handshake inicial con el pooler. Si la base no está disponible,
+    # la aplicación igual inicia y /health lo reporta como 503.
+    try:
+        async with engine.connect() as conexion:
+            await conexion.execute(text("SELECT 1"))
+        logger.info("startup_db_warmup=ok")
+    except (SQLAlchemyError, OSError):
+        logger.warning("startup_db_warmup=failed")
+
     yield
     await close_db()
 

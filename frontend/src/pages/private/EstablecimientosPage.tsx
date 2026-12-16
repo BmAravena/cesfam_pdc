@@ -1,5 +1,8 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useState, type FormEvent } from 'react'
 
+import { invalidateCache } from '../../lib/dataCache'
+import { queryKeys } from '../../lib/queryKeys'
+import { useCachedQuery } from '../../lib/useCachedQuery'
 import { getErrorMessage } from '../../services/api'
 import {
   actualizarEstablecimiento,
@@ -22,40 +25,30 @@ const FORMULARIO_VACIO: FormularioEstado = {
 }
 
 export function EstablecimientosPage() {
-  const [establecimientos, setEstablecimientos] = useState<Establecimiento[]>([])
   const [formulario, setFormulario] = useState<FormularioEstado | null>(null)
   const [editandoId, setEditandoId] = useState<number | null>(null)
-  const [cargando, setCargando] = useState(true)
   const [guardando, setGuardando] = useState(false)
   const [accionandoId, setAccionandoId] = useState<number | null>(null)
-  const [error, setError] = useState<string | null>(null)
+  const [errorAccion, setErrorAccion] = useState<string | null>(null)
   const [exito, setExito] = useState<string | null>(null)
   const [recargar, setRecargar] = useState(0)
 
-  useEffect(() => {
-    let activo = true
-
-    setCargando(true)
-    listarEstablecimientos()
-      .then((data) => {
-        if (activo) setEstablecimientos(data)
-      })
-      .catch((requestError) => {
-        if (activo) setError(getErrorMessage(requestError))
-      })
-      .finally(() => {
-        if (activo) setCargando(false)
-      })
-
-    return () => {
-      activo = false
-    }
-  }, [recargar])
+  const {
+    data: establecimientosData,
+    loading: cargando,
+    error: errorLista,
+  } = useCachedQuery<Establecimiento[]>(
+    queryKeys.establecimientos,
+    listarEstablecimientos,
+    { reloadToken: recargar },
+  )
+  const establecimientos = establecimientosData ?? []
+  const error = errorAccion ?? errorLista
 
   function abrirNuevo() {
     setEditandoId(null)
     setFormulario({ ...FORMULARIO_VACIO })
-    setError(null)
+    setErrorAccion(null)
     setExito(null)
   }
 
@@ -66,7 +59,7 @@ export function EstablecimientosPage() {
       tipo_centro: establecimiento.tipo_centro,
       direccion: establecimiento.direccion ?? '',
     })
-    setError(null)
+    setErrorAccion(null)
     setExito(null)
   }
 
@@ -76,7 +69,7 @@ export function EstablecimientosPage() {
     if (!formulario) return
 
     setGuardando(true)
-    setError(null)
+    setErrorAccion(null)
     setExito(null)
 
     try {
@@ -97,12 +90,12 @@ export function EstablecimientosPage() {
           `Establecimiento "${actualizado.nombre_centro}" actualizado.`,
         )
       }
+      invalidateCache()
       setFormulario(null)
       setEditandoId(null)
-      setCargando(true)
       setRecargar((valor) => valor + 1)
     } catch (requestError) {
-      setError(getErrorMessage(requestError))
+      setErrorAccion(getErrorMessage(requestError))
     } finally {
       setGuardando(false)
     }
@@ -117,7 +110,7 @@ export function EstablecimientosPage() {
     if (!confirmado) return
 
     setAccionandoId(establecimiento.id_establecimiento)
-    setError(null)
+    setErrorAccion(null)
     setExito(null)
 
     try {
@@ -127,10 +120,10 @@ export function EstablecimientosPage() {
         setFormulario(null)
         setEditandoId(null)
       }
-      setCargando(true)
+      invalidateCache()
       setRecargar((valor) => valor + 1)
     } catch (requestError) {
-      setError(getErrorMessage(requestError))
+      setErrorAccion(getErrorMessage(requestError))
     } finally {
       setAccionandoId(null)
     }

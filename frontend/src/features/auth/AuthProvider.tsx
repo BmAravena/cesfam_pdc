@@ -14,6 +14,8 @@ import {
   setToken,
   type JwtPayload,
 } from '../../lib/auth'
+import { fetchWithCache, invalidateCache } from '../../lib/dataCache'
+import { queryKeys } from '../../lib/queryKeys'
 import { UNAUTHORIZED_EVENT } from '../../services/api'
 import {
   listarEstablecimientos,
@@ -35,6 +37,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [establecimientos, setEstablecimientos] = useState<Establecimiento[]>([])
 
   const login = useCallback((token: string) => {
+    invalidateCache()
     setPerfil(null)
     setEstablecimientos([])
     setToken(token)
@@ -49,7 +52,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     let activo = true
 
-    Promise.allSettled([obtenerPerfil(), listarEstablecimientos()]).then(
+    Promise.allSettled([
+      fetchWithCache(queryKeys.perfil, obtenerPerfil),
+      fetchWithCache(queryKeys.establecimientos, listarEstablecimientos),
+    ]).then(
       ([resultadoPerfil, resultadoEstablecimientos]) => {
         if (!activo) return
         if (resultadoPerfil.status === 'fulfilled') {
@@ -68,6 +74,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const logout = useCallback(() => {
     clearToken()
+    invalidateCache()
     setUser(null)
     setPerfil(null)
     setEstablecimientos([])
@@ -77,6 +84,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // El interceptor de Axios emite este evento ante un 401.
   useEffect(() => {
     function handleUnauthorized() {
+      invalidateCache()
       setUser(null)
       setPerfil(null)
       setEstablecimientos([])

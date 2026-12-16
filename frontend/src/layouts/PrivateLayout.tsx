@@ -2,8 +2,23 @@ import { Link, NavLink, Outlet } from 'react-router-dom'
 
 import { SkipLink } from '../components/SkipLink'
 import { useAuth } from '../features/auth/useAuth'
+import { ANIO_ACTUAL, rangoAnio } from '../lib/anios'
 import { hasRole } from '../lib/auth'
+import { prefetchCached } from '../lib/dataCache'
+import { queryKeys } from '../lib/queryKeys'
 import { ADMIN_ONLY, GESTION_ROLES } from '../lib/roles'
+import { listarAuditoria } from '../services/auditoria'
+import { obtenerReporteEncuestas } from '../services/encuestas'
+import { listarEstablecimientos } from '../services/establecimientos'
+import {
+  listarRequerimientos,
+  obtenerAniosRequerimientos,
+  obtenerEstadisticasRequerimientos,
+  obtenerResumenReclamos,
+  obtenerResumenRequerimientos,
+} from '../services/requerimientos'
+import { listarRoles } from '../services/roles'
+import { listarUsuarios } from '../services/usuarios'
 
 interface NavItem {
   to: string
@@ -32,6 +47,57 @@ const navLinkClass = ({ isActive }: { isActive: boolean }) =>
       ? 'bg-brand-600 text-white'
       : 'text-slate-300 hover:bg-slate-800 hover:text-white',
   ].join(' ')
+
+const anio = ANIO_ACTUAL
+
+/**
+ * Precarga en segundo plano los datos de la sección al pasar el mouse o
+ * enfocar un enlace del menú. No cambia la interfaz ni la navegación.
+ */
+function prefetchSeccion(path: string): void {
+  switch (path) {
+    case '/panel':
+      prefetchCached(queryKeys.resumenRequerimientos(anio), () =>
+        obtenerResumenRequerimientos({ anio }),
+      )
+      prefetchCached(queryKeys.aniosRequerimientos, obtenerAniosRequerimientos)
+      break
+    case '/panel/requerimientos':
+      prefetchCached(queryKeys.requerimientos('', '', anio), () =>
+        listarRequerimientos({ limit: 200, anio }),
+      )
+      prefetchCached(queryKeys.reclamos(anio), () =>
+        obtenerResumenReclamos({ anio }),
+      )
+      prefetchCached(queryKeys.establecimientos, listarEstablecimientos)
+      prefetchCached(queryKeys.aniosRequerimientos, obtenerAniosRequerimientos)
+      break
+    case '/panel/metricas':
+      prefetchCached(queryKeys.estadisticas('', anio), () =>
+        obtenerEstadisticasRequerimientos({ anio }),
+      )
+      prefetchCached(queryKeys.encuestas('', anio), () =>
+        obtenerReporteEncuestas(rangoAnio(anio)),
+      )
+      prefetchCached(queryKeys.establecimientos, listarEstablecimientos)
+      prefetchCached(queryKeys.aniosRequerimientos, obtenerAniosRequerimientos)
+      break
+    case '/panel/usuarios':
+      prefetchCached(queryKeys.roles, listarRoles)
+      prefetchCached(queryKeys.usuarios(false), () => listarUsuarios(false))
+      prefetchCached(queryKeys.establecimientos, listarEstablecimientos)
+      break
+    case '/panel/establecimientos':
+      prefetchCached(queryKeys.establecimientos, listarEstablecimientos)
+      break
+    case '/panel/auditoria':
+      prefetchCached(queryKeys.establecimientos, listarEstablecimientos)
+      prefetchCached(queryKeys.auditoria('', '', 100), () =>
+        listarAuditoria({ limit: 100 }),
+      )
+      break
+  }
+}
 
 /** Layout del panel interno de funcionarios. */
 export function PrivateLayout() {
@@ -81,6 +147,8 @@ export function PrivateLayout() {
               key={item.to}
               to={item.to}
               end={item.end}
+              onMouseEnter={() => prefetchSeccion(item.to)}
+              onFocus={() => prefetchSeccion(item.to)}
               className={({ isActive }) =>
                 [
                   'whitespace-nowrap rounded-lg px-3 py-1.5 text-sm font-medium',
@@ -104,6 +172,8 @@ export function PrivateLayout() {
                 key={item.to}
                 to={item.to}
                 end={item.end}
+                onMouseEnter={() => prefetchSeccion(item.to)}
+                onFocus={() => prefetchSeccion(item.to)}
                 className={navLinkClass}
               >
                 {item.label}

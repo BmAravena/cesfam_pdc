@@ -1,69 +1,44 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 
 import { descargarCsv } from '../../lib/csv'
 import { fechaChileISO, formatearFechaHora } from '../../lib/fechas'
-import { getErrorMessage } from '../../services/api'
-import {
-  listarAuditoria,
-  type AuditoriaLog,
-} from '../../services/auditoria'
+import { queryKeys } from '../../lib/queryKeys'
+import { useCachedQuery } from '../../lib/useCachedQuery'
+import { listarAuditoria, type AuditoriaLog } from '../../services/auditoria'
 import {
   listarEstablecimientos,
   type Establecimiento,
 } from '../../services/establecimientos'
 
 export function AuditoriaPage() {
-  const [logs, setLogs] = useState<AuditoriaLog[]>([])
-  const [establecimientos, setEstablecimientos] = useState<Establecimiento[]>([])
   const [establecimientoId, setEstablecimientoId] = useState<number | ''>('')
   const [accion, setAccion] = useState('')
   const [limite, setLimite] = useState(100)
-  const [cargando, setCargando] = useState(true)
-  const [error, setError] = useState<string | null>(null)
   const [recargar, setRecargar] = useState(0)
 
-  useEffect(() => {
-    let activo = true
+  const { data: establecimientosData } = useCachedQuery<Establecimiento[]>(
+    queryKeys.establecimientos,
+    listarEstablecimientos,
+  )
+  const establecimientos = establecimientosData ?? []
 
-    listarEstablecimientos()
-      .then((data) => {
-        if (activo) setEstablecimientos(data)
-      })
-      .catch(() => {
-        // El filtro por sede es opcional; si falla el catálogo, se ignora.
-      })
-
-    return () => {
-      activo = false
-    }
-  }, [])
-
-  useEffect(() => {
-    let activo = true
-    const params = {
-      limit: limite,
-      ...(establecimientoId ? { id_establecimiento: establecimientoId } : {}),
-      ...(accion.trim() ? { accion: accion.trim() } : {}),
-    }
-
-    setCargando(true)
-    setError(null)
-
-    listarAuditoria(params)
-      .then((data) => {
-        if (activo) setLogs(data)
-      })
-      .catch((requestError) => {
-        if (activo) setError(getErrorMessage(requestError))
-      })
-      .finally(() => {
-        if (activo) setCargando(false)
-      })
-
-    return () => {
-      activo = false
-    }
-  }, [establecimientoId, accion, limite, recargar])
+  const {
+    data: logsData,
+    loading: cargando,
+    error,
+  } = useCachedQuery<AuditoriaLog[]>(
+    queryKeys.auditoria(establecimientoId, accion.trim(), limite),
+    () => {
+      const params = {
+        limit: limite,
+        ...(establecimientoId ? { id_establecimiento: establecimientoId } : {}),
+        ...(accion.trim() ? { accion: accion.trim() } : {}),
+      }
+      return listarAuditoria(params)
+    },
+    { reloadToken: recargar },
+  )
+  const logs = logsData ?? []
 
   const nombrePorId = new Map(
     establecimientos.map((establecimiento) => [

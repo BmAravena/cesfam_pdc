@@ -15,7 +15,7 @@ from __future__ import annotations
 import hashlib
 from datetime import datetime, timedelta, timezone
 
-from sqlalchemy import delete, func, select
+from sqlalchemy import false, func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.core.config import settings
@@ -34,98 +34,114 @@ class LoginRateLimitService:
     def _ahora(self) -> datetime:
         return datetime.now(timezone.utc)
 
-    def _ventana_desde(self) -> datetime:
-        return self._ahora() - timedelta(minutes=settings.LOGIN_VENTANA_MINUTOS)
-
-    def _filtros(self, *, email_hash: str | None, ip: str | None):
-        condiciones = [
-            IntentoLogin.exitoso.is_(False),
-            IntentoLogin.fecha >= self._ventana_desde(),
-        ]
-        if email_hash is not None:
-            condiciones.append(IntentoLogin.email_hash == email_hash)
-        if ip is not None:
-            condiciones.append(IntentoLogin.ip_origen == ip)
-        return condiciones
-
-    async def _contar(self, *, email_hash: str | None = None, ip: str | None = None) -> int:
-        query = (
-            select(func.count())
-            .select_from(IntentoLogin)
-            .where(*self._filtros(email_hash=email_hash, ip=ip))
-        )
-        return int((await self.db.execute(query)).scalar_one())
-
-    async def _segundos_espera(
-        self,
-        *,
-        email_hash: str | None = None,
-        ip: str | None = None,
+    @staticmethod
+    def _segundos_desde(
+        mas_antiguo: datetime | None,
+        ahora: datetime,
     ) -> int:
-        query = select(func.min(IntentoLogin.fecha)).where(
-            *self._filtros(email_hash=email_hash, ip=ip)
-        )
-        mas_antiguo = (await self.db.execute(query)).scalar_one_or_none()
         if mas_antiguo is None:
             return 0
         fin = mas_antiguo + timedelta(minutes=settings.LOGIN_VENTANA_MINUTOS)
-        segundos = int((fin - self._ahora()).total_seconds())
-        return max(1, segundos)
+        return max(1, int((fin - ahora).total_seconds()))
 
     async def segundos_bloqueo(self, email: str, ip: str | None) -> int:
-        """Segundos que debe esperar antes de reintentar, o 0 si no está bloqueado."""
+        """Segundos que debe esperar antes de reintentar, o 0 si no está bloqueado.
+
+        Los conteos por correo y por IP se resuelven en una sola consulta.
+        """
         email_hash = hash_email(email)
+        ahora = self._ahora()
+        desde = ahora - timedelta(minutes=settings.LOGIN_VENTANA_MINUTOS)
+
+        condicion_email = IntentoLogin.email_hash == email_hash
+        condicion_ip = (
+            IntentoLogin.ip_origen == ip if ip is not None else false()
+        )
+
+        query = (
+            select(
+                func.count().filter(condicion_email).label("fallos_email"),
+                func.min(IntentoLogin.fecha)
+                .filter(condicion_email)
+                .label("min_email"),
+                func.count().filter(condicion_ip).label("fallos_ip"),
+                func.min(IntentoLogin.fecha)
+                .filter(condicion_ip)
+                .label("min_ip"),
+            )
+            .select_from(IntentoLogin)
+            .where(
+                IntentoLogin.exitoso.is_(False),
+                IntentoLogin.fecha >= desde,
+            )
+        )
+        fila = (await self.db.execute(query)).mappings().one()
 
         if (
             settings.LOGIN_MAX_INTENTOS_EMAIL > 0
-            and await self._contar(email_hash=email_hash)
+            and int(fila["fallos_email"] or 0)
             >= settings.LOGIN_MAX_INTENTOS_EMAIL
         ):
-            return await self._segundos_espera(email_hash=email_hash)
+            return self._segundos_desde(fila["min_email"], ahora)
 
         if (
             ip is not None
             and settings.LOGIN_MAX_INTENTOS_IP > 0
-            and await self._contar(ip=ip) >= settings.LOGIN_MAX_INTENTOS_IP
+            and int(fila["fallos_ip"] or 0) >= settings.LOGIN_MAX_INTENTOS_IP
         ):
-            return await self._segundos_espera(ip=ip)
+            return self._segundos_desde(fila["min_ip"], ahora)
 
         return 0
 
     async def registrar_fallo(self, email: str, ip: str | None) -> None:
-        self.db.add(
-            IntentoLogin(
-                email_hash=hash_email(email),
-                ip_origen=ip,
-                exitoso=False,
-                fecha=self._ahora(),
-            )
+        """Inserta el fallo y purga registros vencidos en una sola sentencia."""
+        ahora = self._ahora()
+        limite = ahora - timedelta(hours=settings.LOGIN_RETENCION_HORAS)
+        await self.db.execute(
+            text(
+                """
+                WITH limpieza AS (
+                    DELETE FROM intento_login WHERE fecha < :limite
+                )
+                INSERT INTO intento_login (
+                    email_hash, ip_origen, exitoso, fecha
+                )
+                VALUES (
+                    :email_hash, CAST(:ip AS inet), false, :fecha
+                )
+                """
+            ),
+            {
+                "limite": limite,
+                "email_hash": hash_email(email),
+                "ip": ip,
+                "fecha": ahora,
+            },
         )
-        await self._purgar_antiguos()
-        await self.db.flush()
 
     async def registrar_exito(self, email: str) -> None:
-        """Limpia los fallos previos del correo y deja constancia del éxito."""
-        email_hash = hash_email(email)
+        """Limpia fallos del correo, purga vencidos y registra el éxito."""
+        ahora = self._ahora()
+        limite = ahora - timedelta(hours=settings.LOGIN_RETENCION_HORAS)
         await self.db.execute(
-            delete(IntentoLogin).where(
-                IntentoLogin.email_hash == email_hash,
-                IntentoLogin.exitoso.is_(False),
-            )
-        )
-        self.db.add(
-            IntentoLogin(
-                email_hash=email_hash,
-                ip_origen=None,
-                exitoso=True,
-                fecha=self._ahora(),
-            )
-        )
-        await self._purgar_antiguos()
-        await self.db.flush()
-
-    async def _purgar_antiguos(self) -> None:
-        limite = self._ahora() - timedelta(hours=settings.LOGIN_RETENCION_HORAS)
-        await self.db.execute(
-            delete(IntentoLogin).where(IntentoLogin.fecha < limite)
+            text(
+                """
+                WITH limpieza AS (
+                    DELETE FROM intento_login
+                    WHERE (email_hash = :email_hash AND exitoso = false)
+                       OR fecha < :limite
+                )
+                INSERT INTO intento_login (
+                    email_hash, ip_origen, exitoso, fecha
+                )
+                VALUES (
+                    :email_hash, NULL, true, :fecha
+                )
+                """
+            ),
+            {
+                "limite": limite,
+                "email_hash": hash_email(email),
+                "fecha": ahora,
+            },
         )

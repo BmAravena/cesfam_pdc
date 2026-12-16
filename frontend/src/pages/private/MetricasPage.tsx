@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 
 import { useAuth } from '../../features/auth/useAuth'
 import { useAniosRequerimientos } from '../../features/requerimientos/useAniosRequerimientos'
@@ -6,7 +6,9 @@ import { ANIO_ACTUAL, rangoAnio } from '../../lib/anios'
 import { descargarCsv } from '../../lib/csv'
 import { fechaChileISO, formatearFechaHora } from '../../lib/fechas'
 import { hasRole } from '../../lib/auth'
+import { queryKeys } from '../../lib/queryKeys'
 import { GESTION_ROLES } from '../../lib/roles'
+import { useCachedQuery } from '../../lib/useCachedQuery'
 import { getErrorMessage } from '../../services/api'
 import {
   descargarReporteEncuestasCsv,
@@ -65,68 +67,61 @@ export function MetricasPage() {
   const puedeFiltrarSede = hasRole(user, GESTION_ROLES)
   const aniosDisponibles = useAniosRequerimientos()
 
-  const [establecimientos, setEstablecimientos] = useState<Establecimiento[]>([])
-  const [estadisticas, setEstadisticas] = useState<EstadisticaRequerimiento[]>([])
-  const [encuestas, setEncuestas] = useState<EncuestaReporteItem[]>([])
   const [establecimientoId, setEstablecimientoId] = useState<number | ''>('')
   const [anio, setAnio] = useState<number | ''>(ANIO_ACTUAL)
   const [sucursalSeleccionada, setSucursalSeleccionada] = useState<number | null>(
     null,
   )
-  const [cargando, setCargando] = useState(true)
   const [exportando, setExportando] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [errorAccion, setErrorAccion] = useState<string | null>(null)
   const [recargar, setRecargar] = useState(0)
 
-  useEffect(() => {
-    let activo = true
+  const {
+    data: establecimientosData,
+    error: errorEstablecimientos,
+  } = useCachedQuery<Establecimiento[]>(
+    queryKeys.establecimientos,
+    listarEstablecimientos,
+  )
+  const establecimientos = establecimientosData ?? []
 
-    listarEstablecimientos()
-      .then((data) => {
-        if (activo) setEstablecimientos(data)
-      })
-      .catch((requestError) => {
-        if (activo) setError(getErrorMessage(requestError))
-      })
+  const {
+    data: estadisticasData,
+    loading: cargandoEstadisticas,
+    error: errorEstadisticas,
+  } = useCachedQuery<EstadisticaRequerimiento[]>(
+    queryKeys.estadisticas(establecimientoId, anio),
+    () =>
+      obtenerEstadisticasRequerimientos({
+        ...(establecimientoId
+          ? { establecimiento_id: establecimientoId }
+          : {}),
+        ...(anio !== '' ? { anio } : {}),
+      }),
+    { reloadToken: recargar },
+  )
 
-    return () => {
-      activo = false
-    }
-  }, [])
-
-  useEffect(() => {
-    let activo = true
-    const params = {
-      ...(establecimientoId ? { establecimiento_id: establecimientoId } : {}),
-      ...(anio !== '' ? { anio } : {}),
-    }
-
-    setCargando(true)
-    setError(null)
-
-    Promise.all([
-      obtenerEstadisticasRequerimientos(params),
+  const {
+    data: encuestasData,
+    loading: cargandoEncuestas,
+    error: errorEncuestas,
+  } = useCachedQuery<EncuestaReporteItem[]>(
+    queryKeys.encuestas(establecimientoId, anio),
+    () =>
       obtenerReporteEncuestas({
-        ...(establecimientoId ? { establecimiento_id: establecimientoId } : {}),
+        ...(establecimientoId
+          ? { establecimiento_id: establecimientoId }
+          : {}),
         ...(anio !== '' ? rangoAnio(anio) : {}),
       }),
-    ])
-      .then(([estadisticasData, encuestasData]) => {
-        if (!activo) return
-        setEstadisticas(estadisticasData)
-        setEncuestas(encuestasData)
-      })
-      .catch((requestError) => {
-        if (activo) setError(getErrorMessage(requestError))
-      })
-      .finally(() => {
-        if (activo) setCargando(false)
-      })
+    { reloadToken: recargar },
+  )
 
-    return () => {
-      activo = false
-    }
-  }, [establecimientoId, anio, recargar])
+  const estadisticas = estadisticasData ?? []
+  const encuestas = encuestasData ?? []
+  const cargando = cargandoEstadisticas || cargandoEncuestas
+  const error =
+    errorAccion ?? errorEstadisticas ?? errorEncuestas ?? errorEstablecimientos
 
   const nombrePorId = useMemo(
     () =>
@@ -282,7 +277,7 @@ export function MetricasPage() {
 
   async function handleExportarEncuestas() {
     if (cargando || exportando) return
-    setError(null)
+    setErrorAccion(null)
     setExportando(true)
 
     try {
@@ -304,7 +299,7 @@ export function MetricasPage() {
       enlace.remove()
       URL.revokeObjectURL(url)
     } catch (requestError) {
-      setError(getErrorMessage(requestError))
+      setErrorAccion(getErrorMessage(requestError))
     } finally {
       setExportando(false)
     }

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 
 import { useAuth } from '../../features/auth/useAuth'
@@ -6,7 +6,10 @@ import { ResponderModal } from '../../features/requerimientos/ResponderModal'
 import { useAniosRequerimientos } from '../../features/requerimientos/useAniosRequerimientos'
 import { ANIO_ACTUAL } from '../../lib/anios'
 import { hasRole } from '../../lib/auth'
+import { invalidateCache } from '../../lib/dataCache'
+import { queryKeys } from '../../lib/queryKeys'
 import { GESTION_ROLES } from '../../lib/roles'
+import { useCachedQuery } from '../../lib/useCachedQuery'
 import { getErrorMessage } from '../../services/api'
 import {
   listarEstablecimientos,
@@ -54,90 +57,54 @@ export function RequerimientosPage() {
   const puedeFiltrarSede = hasRole(user, GESTION_ROLES)
   const aniosDisponibles = useAniosRequerimientos()
 
-  const [requerimientos, setRequerimientos] = useState<RequerimientoListItem[]>(
-    [],
-  )
-  const [establecimientos, setEstablecimientos] = useState<Establecimiento[]>([])
   const [estado, setEstado] = useState<EstadoRequerimiento | ''>('')
   const [establecimientoId, setEstablecimientoId] = useState<number | ''>('')
   const [anio, setAnio] = useState<number | ''>(ANIO_ACTUAL)
-  const [cargando, setCargando] = useState(true)
-  const [reclamos, setReclamos] = useState<ReclamosResumen | null>(null)
-  const [cargandoReclamos, setCargandoReclamos] = useState(true)
-  const [errorReclamos, setErrorReclamos] = useState<string | null>(null)
-  const [error, setError] = useState<string | null>(null)
   const [exito, setExito] = useState<string | null>(null)
   const [recargar, setRecargar] = useState(0)
   const [seleccionado, setSeleccionado] =
     useState<RequerimientoResponse | null>(null)
   const [cargandoDetalle, setCargandoDetalle] = useState<number | null>(null)
+  const [errorAccion, setErrorAccion] = useState<string | null>(null)
 
-  useEffect(() => {
-    let activo = true
+  const { data: establecimientosData } = useCachedQuery<Establecimiento[]>(
+    queryKeys.establecimientos,
+    listarEstablecimientos,
+  )
+  const establecimientos = establecimientosData ?? []
 
-    listarEstablecimientos()
-      .then((data) => {
-        if (activo) setEstablecimientos(data)
-      })
-      .catch(() => {
-        // El filtro por sede es opcional; el listado funciona sin el catálogo.
-      })
+  const {
+    data: requerimientosData,
+    loading: cargando,
+    error: errorLista,
+  } = useCachedQuery<RequerimientoListItem[]>(
+    queryKeys.requerimientos(estado, establecimientoId, anio),
+    () =>
+      listarRequerimientos({
+        limit: 200,
+        ...(estado ? { estado } : {}),
+        ...(establecimientoId
+          ? { establecimiento_id: establecimientoId }
+          : {}),
+        ...(anio !== '' ? { anio } : {}),
+      }),
+    { reloadToken: recargar },
+  )
+  const requerimientos = requerimientosData ?? []
+  const error = errorAccion ?? errorLista
 
-    return () => {
-      activo = false
-    }
-  }, [])
-
-  useEffect(() => {
-    let activo = true
-
-    setCargando(true)
-    setError(null)
-
-    listarRequerimientos({
-      limit: 200,
-      ...(estado ? { estado } : {}),
-      ...(establecimientoId ? { establecimiento_id: establecimientoId } : {}),
-      ...(anio !== '' ? { anio } : {}),
-    })
-      .then((data) => {
-        if (activo) setRequerimientos(data)
-      })
-      .catch((requestError) => {
-        if (activo) setError(getErrorMessage(requestError))
-      })
-      .finally(() => {
-        if (activo) setCargando(false)
-      })
-
-    return () => {
-      activo = false
-    }
-  }, [estado, establecimientoId, anio, recargar])
-
-  useEffect(() => {
-    let activo = true
-
-    setCargandoReclamos(true)
-    setErrorReclamos(null)
-
-    obtenerResumenReclamos(anio !== '' ? { anio } : {})
-      .then((data) => {
-        if (activo) setReclamos(data)
-      })
-      .catch((requestError) => {
-        if (activo) setErrorReclamos(getErrorMessage(requestError))
-      })
-      .finally(() => {
-        if (activo) setCargandoReclamos(false)
-      })
-
-    return () => {
-      activo = false
-    }
-  }, [anio, recargar])
+  const {
+    data: reclamos,
+    loading: cargandoReclamos,
+    error: errorReclamos,
+  } = useCachedQuery<ReclamosResumen>(
+    queryKeys.reclamos(anio),
+    () => obtenerResumenReclamos(anio !== '' ? { anio } : {}),
+    { reloadToken: recargar },
+  )
 
   function handleUpdated(mensaje?: string) {
+    invalidateCache()
     setSeleccionado(null)
     setExito(mensaje ?? 'Requerimiento actualizado correctamente.')
     setRecargar((valor) => valor + 1)
@@ -146,13 +113,13 @@ export function RequerimientosPage() {
   async function abrirDetalle(requerimiento: RequerimientoListItem) {
     if (cargandoDetalle !== null) return
     setExito(null)
-    setError(null)
+    setErrorAccion(null)
     setCargandoDetalle(requerimiento.id_requerimiento)
 
     try {
       setSeleccionado(await obtenerRequerimiento(requerimiento.id_requerimiento))
     } catch (requestError) {
-      setError(getErrorMessage(requestError))
+      setErrorAccion(getErrorMessage(requestError))
     } finally {
       setCargandoDetalle(null)
     }
@@ -194,7 +161,7 @@ export function RequerimientosPage() {
             type="button"
             onClick={() => {
               if (cargando) return
-              setError(null)
+              setErrorAccion(null)
               setExito(null)
               setRecargar((valor) => valor + 1)
             }}

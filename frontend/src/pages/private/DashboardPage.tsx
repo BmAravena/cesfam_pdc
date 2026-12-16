@@ -1,12 +1,13 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 
 import { useAuth } from '../../features/auth/useAuth'
 import { useAniosRequerimientos } from '../../features/requerimientos/useAniosRequerimientos'
 import { ANIO_ACTUAL } from '../../lib/anios'
 import { hasRole } from '../../lib/auth'
+import { queryKeys } from '../../lib/queryKeys'
 import { GESTION_ROLES } from '../../lib/roles'
-import { getErrorMessage } from '../../services/api'
+import { useCachedQuery } from '../../lib/useCachedQuery'
 import {
   obtenerResumenRequerimientos,
   type RequerimientoResumen,
@@ -20,32 +21,15 @@ export function DashboardPage() {
   const { user, nombreUsuario, nombreEstablecimiento } = useAuth()
   const aniosDisponibles = useAniosRequerimientos()
 
-  const [resumen, setResumen] = useState<RequerimientoResumen | null>(null)
   const [anio, setAnio] = useState<number | ''>(ANIO_ACTUAL)
-  const [cargando, setCargando] = useState(true)
-  const [error, setError] = useState<string | null>(null)
-
-  useEffect(() => {
-    let activo = true
-
-    setCargando(true)
-    setError(null)
-
-    obtenerResumenRequerimientos(anio !== '' ? { anio } : {})
-      .then((data) => {
-        if (activo) setResumen(data)
-      })
-      .catch((requestError) => {
-        if (activo) setError(getErrorMessage(requestError))
-      })
-      .finally(() => {
-        if (activo) setCargando(false)
-      })
-
-    return () => {
-      activo = false
-    }
-  }, [anio])
+  const {
+    data: resumen,
+    loading: cargando,
+    error,
+  } = useCachedQuery<RequerimientoResumen>(
+    queryKeys.resumenRequerimientos(anio),
+    () => obtenerResumenRequerimientos(anio !== '' ? { anio } : {}),
+  )
 
   const indicadores = [
     {

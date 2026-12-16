@@ -1,7 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 
 import { useAuth } from '../../features/auth/useAuth'
 import { UsuarioForm } from '../../features/usuarios/UsuarioForm'
+import { invalidateCache } from '../../lib/dataCache'
+import { queryKeys } from '../../lib/queryKeys'
+import { useCachedQuery } from '../../lib/useCachedQuery'
 import { getErrorMessage } from '../../services/api'
 import {
   listarEstablecimientos,
@@ -24,79 +27,62 @@ function formatearFecha(fecha: string): string {
 export function UsuariosPage() {
   const { user } = useAuth()
 
-  const [usuarios, setUsuarios] = useState<Usuario[]>([])
-  const [roles, setRoles] = useState<Rol[]>([])
-  const [establecimientos, setEstablecimientos] = useState<Establecimiento[]>([])
-
-  const [cargando, setCargando] = useState(true)
-  const [cargandoCatalogos, setCargandoCatalogos] = useState(true)
   const [incluirInactivos, setIncluirInactivos] = useState(false)
   const [recargar, setRecargar] = useState(0)
   const [recargarCatalogos, setRecargarCatalogos] = useState(0)
 
   const [mostrarFormulario, setMostrarFormulario] = useState(false)
   const [accionandoId, setAccionandoId] = useState<number | null>(null)
-  const [error, setError] = useState<string | null>(null)
-  const [errorCatalogos, setErrorCatalogos] = useState<string | null>(null)
+  const [errorAccion, setErrorAccion] = useState<string | null>(null)
   const [exito, setExito] = useState<string | null>(null)
 
-  useEffect(() => {
-    let activo = true
+  const {
+    data: rolesData,
+    loading: cargandoRoles,
+    error: errorRoles,
+  } = useCachedQuery<Rol[]>(queryKeys.roles, listarRoles, {
+    reloadToken: recargarCatalogos,
+  })
+  const {
+    data: establecimientosData,
+    loading: cargandoEstablecimientos,
+    error: errorEstablecimientos,
+  } = useCachedQuery<Establecimiento[]>(
+    queryKeys.establecimientos,
+    listarEstablecimientos,
+    { reloadToken: recargarCatalogos },
+  )
+  const roles = rolesData ?? []
+  const establecimientos = establecimientosData ?? []
+  const cargandoCatalogos = cargandoRoles || cargandoEstablecimientos
+  const errorCatalogos = errorRoles ?? errorEstablecimientos
 
-    Promise.all([listarRoles(), listarEstablecimientos()])
-      .then(([rolesData, establecimientosData]) => {
-        if (!activo) return
-        setRoles(rolesData)
-        setEstablecimientos(establecimientosData)
-      })
-      .catch((requestError) => {
-        if (activo) setErrorCatalogos(getErrorMessage(requestError))
-      })
-      .finally(() => {
-        if (activo) setCargandoCatalogos(false)
-      })
-
-    return () => {
-      activo = false
-    }
-  }, [recargarCatalogos])
-
-  useEffect(() => {
-    let activo = true
-
-    listarUsuarios(incluirInactivos)
-      .then((data) => {
-        if (activo) setUsuarios(data)
-      })
-      .catch((requestError) => {
-        if (activo) setError(getErrorMessage(requestError))
-      })
-      .finally(() => {
-        if (activo) setCargando(false)
-      })
-
-    return () => {
-      activo = false
-    }
-  }, [incluirInactivos, recargar])
+  const {
+    data: usuariosData,
+    loading: cargando,
+    error: errorLista,
+  } = useCachedQuery<Usuario[]>(
+    queryKeys.usuarios(incluirInactivos),
+    () => listarUsuarios(incluirInactivos),
+    { reloadToken: recargar },
+  )
+  const usuarios = usuariosData ?? []
+  const error = errorAccion ?? errorLista
 
   function reintentarCatalogos() {
-    setCargandoCatalogos(true)
-    setErrorCatalogos(null)
     setRecargarCatalogos((valor) => valor + 1)
   }
 
   function handleIncluirInactivos(checked: boolean) {
-    setCargando(true)
-    setError(null)
+    setErrorAccion(null)
     setIncluirInactivos(checked)
   }
 
   function handleCreated(usuario: Usuario) {
+    invalidateCache()
     setMostrarFormulario(false)
     setExito(`Usuario "${usuario.nombre}" creado correctamente.`)
-    setError(null)
-    setCargando(true)
+    setErrorAccion(null)
     setRecargar((valor) => valor + 1)
   }
 
@@ -111,7 +97,7 @@ export function UsuariosPage() {
     }
 
     setAccionandoId(usuario.id_usuario)
-    setError(null)
+    setErrorAccion(null)
     setExito(null)
 
     try {
@@ -122,10 +108,10 @@ export function UsuariosPage() {
         await actualizarUsuario(usuario.id_usuario, { activo: true })
         setExito(`Usuario "${usuario.nombre}" reactivado.`)
       }
-      setCargando(true)
+      invalidateCache()
       setRecargar((valor) => valor + 1)
     } catch (requestError) {
-      setError(getErrorMessage(requestError))
+      setErrorAccion(getErrorMessage(requestError))
     } finally {
       setAccionandoId(null)
     }
@@ -160,7 +146,7 @@ export function UsuariosPage() {
             type="button"
             onClick={() => {
               setMostrarFormulario((valor) => !valor)
-              setError(null)
+              setErrorAccion(null)
               setExito(null)
             }}
             className="rounded-xl bg-brand-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-brand-700"
