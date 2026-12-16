@@ -73,41 +73,9 @@ export const ESTABLECIMIENTOS_PUBLICOS: EstablecimientoPublico[] = [
   },
 ]
 
-/**
- * Servicios de la red que aún no cuentan con fotografía propia. Se mantienen
- * fuera de `ESTABLECIMIENTOS_PUBLICOS` para no alterar las opciones del
- * navbar, y se muestran con el fallback visual en las páginas de la red.
- */
-const OTROS_ESTABLECIMIENTOS_PUBLICOS: EstablecimientoPublico[] = [
-  {
-    slug: 'sar-padre-las-casas',
-    nombre: 'SAR Padre Las Casas',
-    tipo: 'Servicio de Alta Resolutividad',
-    direccion: 'Padre Las Casas, Araucanía',
-    comuna: 'Padre Las Casas',
-    resumen:
-      'Servicio de la red comunal que complementa la atención de urgencia y resolución ambulatoria.',
-    descripcion:
-      'El SAR Padre Las Casas forma parte de la red de salud municipal y complementa la atención de los centros de salud familiar de la comuna. Sus personas usuarias también pueden canalizar consultas, reclamos y sugerencias a través de la OIRS.',
-  },
-  {
-    slug: 'ccr-padre-las-casas',
-    nombre: 'Centro Comunitario de Rehabilitación (CCR)',
-    tipo: 'Centro Comunitario de Rehabilitación',
-    direccion: 'Padre Las Casas, Araucanía',
-    comuna: 'Padre Las Casas',
-    resumen:
-      'Centro de la red comunal orientado a acompañar procesos de rehabilitación en la comunidad.',
-    descripcion:
-      'El Centro Comunitario de Rehabilitación (CCR) de Padre Las Casas integra la red de salud municipal. La OIRS recibe las consultas, reclamos, sugerencias y felicitaciones relacionadas con la atención entregada en este centro.',
-  },
-]
-
 /** Red completa para las vistas públicas de establecimientos. */
-export const ESTABLECIMIENTOS_RED: EstablecimientoPublico[] = [
-  ...ESTABLECIMIENTOS_PUBLICOS,
-  ...OTROS_ESTABLECIMIENTOS_PUBLICOS,
-]
+export const ESTABLECIMIENTOS_RED: EstablecimientoPublico[] =
+  ESTABLECIMIENTOS_PUBLICOS
 
 /** Busca un establecimiento público por su identificador de URL. */
 export function buscarEstablecimientoPorSlug(
