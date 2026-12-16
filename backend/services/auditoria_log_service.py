@@ -23,7 +23,7 @@ class AuditoriaLogService:
         accion: str | None = None,
         skip: int = 0,
         limit: int = 100,
-    ) -> list[AuditoriaLog]:
+    ) -> list[tuple[AuditoriaLog, str | None]]:
         return await self.repo.get_filtrado(
             id_usuario=id_usuario,
             id_establecimiento=id_establecimiento,

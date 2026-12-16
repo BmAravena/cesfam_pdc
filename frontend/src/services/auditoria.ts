@@ -7,6 +7,7 @@ export interface AuditoriaLog {
   accion: string
   timestamp: string
   ip_origen: string | null
+  nombre_usuario: string | null
 }
 
 export interface ListarAuditoriaParams {

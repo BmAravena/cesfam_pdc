@@ -21,3 +21,6 @@ class AuditoriaLogResponse(ORMModel):
     accion: str
     timestamp: datetime
     ip_origen: IPvAnyAddress | None
+    # Nombre actual del usuario referenciado (se resuelve vía join en la
+    # consulta). Puede ser None si el usuario ya no existe.
+    nombre_usuario: str | None = None

@@ -1,6 +1,7 @@
 from sqlalchemy import select
 
 from backend.db.models.auditoria_log import AuditoriaLog
+from backend.db.models.usuario import Usuario
 from backend.db.repositories.base import BaseRepository
 
 
@@ -52,8 +53,12 @@ class AuditoriaLogRepository(BaseRepository[AuditoriaLog]):
         accion: str | None = None,
         skip: int = 0,
         limit: int = 100,
-    ) -> list[AuditoriaLog]:
-        query = select(AuditoriaLog).order_by(AuditoriaLog.timestamp.desc())
+    ) -> list[tuple[AuditoriaLog, str | None]]:
+        query = (
+            select(AuditoriaLog, Usuario.nombre)
+            .outerjoin(Usuario, AuditoriaLog.id_usuario == Usuario.id_usuario)
+            .order_by(AuditoriaLog.timestamp.desc())
+        )
         if id_usuario is not None:
             query = query.where(AuditoriaLog.id_usuario == id_usuario)
         if id_establecimiento is not None:
@@ -64,7 +69,7 @@ class AuditoriaLogRepository(BaseRepository[AuditoriaLog]):
             query = query.where(AuditoriaLog.accion.ilike(f"%{accion}%"))
         query = query.offset(skip).limit(limit)
         result = await self.db.execute(query)
-        return list(result.scalars().all())
+        return [(log, nombre) for log, nombre in result.all()]
 
     async def update(self, obj: AuditoriaLog) -> AuditoriaLog:
         raise PermissionError("auditoria_log es append-only: no se permite UPDATE")

@@ -55,7 +55,9 @@ export function AuditoriaPage() {
         ['Fecha y hora', 'Usuario', 'Establecimiento', 'Acción', 'IP origen'],
         ...logs.map((log) => [
           formatearFechaHora(log.timestamp),
-          log.id_usuario === null ? 'Sistema / público' : `Usuario #${log.id_usuario}`,
+          log.id_usuario === null
+            ? 'Sistema / público'
+            : (log.nombre_usuario ?? `Usuario #${log.id_usuario}`),
           log.id_establecimiento === null
             ? ''
             : (nombrePorId.get(log.id_establecimiento) ??
@@ -198,10 +200,17 @@ export function AuditoriaPage() {
                     <td className="whitespace-nowrap px-4 py-3 text-slate-600">
                       {formatearFechaHora(log.timestamp)}
                     </td>
-                    <td className="px-4 py-3 text-slate-700">
+                    <td
+                      className="px-4 py-3 text-slate-700"
+                      title={
+                        log.id_usuario === null
+                          ? undefined
+                          : `Usuario #${log.id_usuario}`
+                      }
+                    >
                       {log.id_usuario === null
                         ? 'Sistema / público'
-                        : `Usuario #${log.id_usuario}`}
+                        : (log.nombre_usuario ?? `Usuario #${log.id_usuario}`)}
                     </td>
                     <td className="px-4 py-3 text-slate-700">
                       {log.id_establecimiento === null

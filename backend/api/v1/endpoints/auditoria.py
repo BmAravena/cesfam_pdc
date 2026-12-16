@@ -29,10 +29,22 @@ async def listar_auditoria(
     skip: Annotated[int, Query(ge=0)] = 0,
     limit: Annotated[int, Query(ge=1, le=200)] = 100,
 ) -> list[AuditoriaLogResponse]:
-    return await AuditoriaLogService(db).listar(
+    logs = await AuditoriaLogService(db).listar(
         id_usuario=id_usuario,
         id_establecimiento=id_establecimiento,
         accion=accion,
         skip=skip,
         limit=limit,
     )
+    return [
+        AuditoriaLogResponse(
+            id_log=log.id_log,
+            id_usuario=log.id_usuario,
+            id_establecimiento=log.id_establecimiento,
+            accion=log.accion,
+            timestamp=log.timestamp,
+            ip_origen=log.ip_origen,
+            nombre_usuario=nombre,
+        )
+        for log, nombre in logs
+    ]
